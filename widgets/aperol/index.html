@@ -1,1739 +1,1624 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AlonaDomik — Живий келих Аперолю</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AlonaDomik — Живий келих Аперолю</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  :root {
+    --neon-cyan: #4ef2ff;
+    --neon-pink: #ff3df0;
+    --neon-purple: #9b4dff;
+    --aperol-top: #ffcf40;
+    --aperol-mid: #ff7a00;
+    --aperol-bot: #e83200;
+    --glass-dark: rgba(18, 9, 44, 0.84);
+  }
 
-  <!-- Google Font: Montserrat (700/800/900) для чіткої української типографіки -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  * { box-sizing: border-box; margin: 0; padding: 0; }
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+    background: transparent;
+    color: #fff;
+    user-select: none;
+  }
 
-  <!-- Легка бібліотека генерації QR-кодів (SVG/Canvas) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  body.preview-mode {
+    background:
+      radial-gradient(circle at 50% 42%, rgba(112, 42, 198, 0.34), rgba(11, 6, 28, 0.98) 72%),
+      linear-gradient(rgba(148, 86, 255, 0.09) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 86, 255, 0.09) 1px, transparent 1px);
+    background-size: 100% 100%, 40px 40px, 40px 40px;
+    background-color: #0b061c;
+  }
 
-  <style>
-    :root {
-      --neon-cyan: #4ce6ff;
-      --neon-blue: #3b82f6;
-      --neon-purple: #9b6bff;
-      --neon-magenta: #ff2ed1;
-      --aperol-top: #ffc837;
-      --aperol-mid: #ff7b00;
-      --aperol-bottom: #ff3d00;
-      --widget-scale: 1;
-    }
+  .stage-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 
-    * {
-      box-sizing: border-box;
-    }
+  .widget-stage {
+    position: relative;
+    width: 600px;
+    height: 760px;
+    transform-origin: center center;
+  }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      min-height: 100vh;
-      font-family: 'Montserrat', sans-serif;
-      color: #ffffff;
-      overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
+  /* Confetti Canvas */
+  #fxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 600px;
+    height: 760px;
+    pointer-events: none;
+    z-index: 60;
+  }
 
-    /* =====================================================================
-       ФОНИ: ПРОЗОРИЙ (OBS) ТА ТЕМНА ФІОЛЕТОВА СІТКА (ПРЕВ'Ю)
-    ===================================================================== */
-    body.bg-transparent-obs {
-      background: transparent !important;
-    }
+  /* Donation Toast */
+  .donate-toast {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px) scale(0.9);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 70;
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(25, 11, 58, 0.96), rgba(55, 16, 92, 0.94));
+    border: 2px solid var(--neon-cyan);
+    box-shadow: 0 0 18px rgba(78, 242, 255, 0.65), 0 0 34px rgba(255, 61, 240, 0.45);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+    transition: opacity 0.38s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .donate-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .donate-toast .amt {
+    color: #ffd35c;
+    font-weight: 900;
+    font-size: 19px;
+    text-shadow: 0 0 10px rgba(255, 166, 0, 0.85);
+  }
+  .donate-toast .sep { color: var(--neon-pink); font-weight: 800; }
+  .donate-toast .who {
+    color: #fff;
+    font-weight: 800;
+    font-size: 17px;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-    body.bg-studio-grid {
-      background-color: #130728;
-      background-image:
-        radial-gradient(circle at 50% 42%, rgba(145, 70, 255, 0.24) 0%, rgba(19, 7, 40, 0.96) 68%),
-        linear-gradient(rgba(155, 107, 255, 0.08) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(155, 107, 255, 0.08) 1px, transparent 1px);
-      background-size: 100% 100%, 42px 42px, 42px 42px;
-      background-position: center, center, center;
-    }
+  /* Mascot Layer (Aperol peeking over the glass rim) */
+  .mascot-layer {
+    position: absolute;
+    top: 26px;
+    left: 50%;
+    width: 270px;
+    height: 270px;
+    transform: translateX(-50%);
+    z-index: 26;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .mascot-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transform-origin: center bottom;
+    animation: aperolBreathe 3.8s ease-in-out infinite;
+    filter: drop-shadow(0 0 14px rgba(255, 61, 240, 0.35)) drop-shadow(0 0 22px rgba(78, 242, 255, 0.28));
+  }
+  .mascot-inner.celebrate {
+    animation: aperolJump 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
+  }
+  @keyframes aperolBreathe {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-4px) scale(1.015); }
+  }
+  @keyframes aperolJump {
+    0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+    35% { transform: translateY(-18px) rotate(-3deg) scale(1.06); }
+    70% { transform: translateY(-6px) rotate(3deg) scale(1.03); }
+  }
 
-    /* =====================================================================
-       СЦЕНА ВІДЖЕТА (ТОЧНІ ПРОПОРЦІЇ РЕФЕРЕНСУ)
-    ===================================================================== */
-    .widget-root {
-      position: relative;
-      width: 440px;
-      height: 540px;
-      max-width: 100vw;
-      transform: scale(var(--widget-scale));
-      transform-origin: center center;
-      transition: transform 0.25s ease;
-      user-select: none;
-    }
+  #mascotCanvas {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    object-fit: contain;
+  }
 
-    /* =====================================================================
-       ШАР АПЕРОЛЯ (ПОВЕРХ КРАЮ КЕЛИХА)
-    ===================================================================== */
-    .aperol-layer {
-      position: absolute;
-      top: 6px;
-      left: 50%;
-      width: 210px;
-      height: 175px;
-      transform: translateX(-50%);
-      z-index: 25;
-      pointer-events: none;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-    }
+  .mascot-placeholder {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 200px;
+    height: 160px;
+    margin-bottom: 18px;
+    border: 2px dashed rgba(78, 242, 255, 0.6);
+    border-radius: 24px;
+    background: rgba(18, 9, 44, 0.65);
+    color: #c8e9ff;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    padding: 12px;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .mascot-placeholder.visible { display: flex; }
 
-    .aperol-motion {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      animation: aperolIdleFloat 3.4s ease-in-out infinite;
-      transform-origin: center bottom;
-    }
+  /* Golden Crown at 100%+ */
+  .crown-badge {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%) scale(0) rotate(-14deg);
+    width: 70px;
+    height: 52px;
+    opacity: 0;
+    transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+    filter: drop-shadow(0 0 12px rgba(255, 208, 0, 0.9));
+    z-index: 30;
+  }
+  .crown-badge.show {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) rotate(-6deg);
+    animation: crownFloat 2.6s ease-in-out infinite;
+  }
+  @keyframes crownFloat {
+    0%, 100% { transform: translateX(-50%) translateY(0) rotate(-6deg); }
+    50% { transform: translateX(-50%) translateY(-5px) rotate(-2deg); }
+  }
 
-    .aperol-motion.celebrate {
-      animation: aperolDonateBounce 0.78s cubic-bezier(0.22, 1, 0.36, 1) !important;
-    }
+  /* Main Neon Cocktail Glass SVG */
+  .glass-svg {
+    position: absolute;
+    inset: 0;
+    width: 600px;
+    height: 760px;
+    z-index: 15;
+    pointer-events: none;
+  }
 
-    @keyframes aperolIdleFloat {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-4px); }
-    }
+  .wave-back {
+    animation: waveShiftBack 5.4s linear infinite;
+  }
+  .wave-front {
+    animation: waveShiftFront 3.6s linear infinite;
+  }
+  @keyframes waveShiftFront {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-280px); }
+  }
+  @keyframes waveShiftBack {
+    0% { transform: translateX(-280px); }
+    100% { transform: translateX(0); }
+  }
 
-    @keyframes aperolDonateBounce {
-      0% { transform: translateY(0) scale(1); }
-      28% { transform: translateY(-16px) scale(1.06); }
-      56% { transform: translateY(-3px) scale(0.97); }
-      78% { transform: translateY(-8px) scale(1.03); }
-      100% { transform: translateY(0) scale(1); }
-    }
+  .ice-cube-1 { animation: iceBob1 3.8s ease-in-out infinite; transform-origin: center; }
+  .ice-cube-2 { animation: iceBob2 4.5s ease-in-out infinite; transform-origin: center; }
+  .ice-cube-3 { animation: iceBob3 5.1s ease-in-out infinite; transform-origin: center; }
+  @keyframes iceBob1 {
+    0%, 100% { transform: translate(0px, 0px) rotate(-10deg); }
+    50% { transform: translate(4px, -6px) rotate(-3deg); }
+  }
+  @keyframes iceBob2 {
+    0%, 100% { transform: translate(0px, 0px) rotate(14deg); }
+    50% { transform: translate(-5px, -5px) rotate(21deg); }
+  }
+  @keyframes iceBob3 {
+    0%, 100% { transform: translate(0px, 0px) rotate(5deg); }
+    50% { transform: translate(3px, -7px) rotate(-2deg); }
+  }
 
-    #aperolCanvas {
-      max-width: none;
-      object-fit: contain;
-      filter:
-        drop-shadow(0 0 12px rgba(76, 230, 255, 0.45))
-        drop-shadow(0 0 18px rgba(255, 46, 209, 0.35));
-      transition: transform 0.15s ease-out;
-    }
+  .bubble {
+    animation: bubbleRise var(--dur, 4s) ease-in infinite;
+    animation-delay: var(--del, 0s);
+  }
+  @keyframes bubbleRise {
+    0% { transform: translateY(0) scale(0.75); opacity: 0; }
+    18% { opacity: 0.9; }
+    82% { opacity: 0.8; }
+    100% { transform: translateY(-210px) scale(1.15); opacity: 0; }
+  }
 
-    /* Акуратний плейсхолдер, якщо aperol.png ще не завантажено (ховається в ?obs=1) */
-    .aperol-placeholder {
-      position: absolute;
-      bottom: 8px;
-      width: 156px;
-      height: 122px;
-      border-radius: 78px 78px 26px 26px;
-      border: 2px dashed rgba(76, 230, 255, 0.55);
-      background: radial-gradient(circle at 50% 45%, rgba(155, 107, 255, 0.18), rgba(18, 10, 42, 0.5));
-      backdrop-filter: blur(4px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 10px;
-      pointer-events: auto;
-      cursor: pointer;
-      transition: all 0.25s ease;
-    }
+  .orbit-ring {
+    animation: ringPulse 3.2s ease-in-out infinite;
+  }
+  @keyframes ringPulse {
+    0%, 100% { opacity: 0.72; }
+    50% { opacity: 1; }
+  }
 
-    .aperol-placeholder:hover {
-      border-color: #ff2ed1;
-      background: rgba(155, 107, 255, 0.28);
-      box-shadow: 0 0 18px rgba(255, 46, 209, 0.35);
-    }
+  /* Split Capsules on Left & Right of Glass Stem */
+  .capsules-row {
+    position: absolute;
+    top: 496px;
+    left: 0;
+    width: 600px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    z-index: 30;
+    pointer-events: none;
+  }
 
-    /* =====================================================================
-       АНІМАЦІЇ РІДИНИ, ЛЬОДУ, БУЛЬБАШОК ТА ОРБІТАЛЬНИХ КІЛЕЦЬ
-    ===================================================================== */
-    .wave-back {
-      animation: waveMoveBack 5.2s linear infinite;
-    }
-    .wave-front {
-      animation: waveMoveFront 3.5s linear infinite;
-    }
+  .capsule {
+    position: relative;
+    width: 248px;
+    height: 54px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    background: linear-gradient(180deg, rgba(28, 12, 62, 0.92), rgba(14, 7, 34, 0.95));
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+  }
 
-    @keyframes waveMoveBack {
-      0% { transform: translateX(0px); }
-      100% { transform: translateX(-180px); }
-    }
-    @keyframes waveMoveFront {
-      0% { transform: translateX(-180px); }
-      100% { transform: translateX(0px); }
-    }
+  .capsule-left {
+    border: 2.5px solid transparent;
+    background-image:
+      linear-gradient(180deg, rgba(32, 13, 62, 0.93), rgba(15, 7, 35, 0.96)),
+      linear-gradient(90deg, #ff7e29, #ff3df0, #66e4ff);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow:
+      0 0 18px rgba(255, 108, 42, 0.55),
+      0 0 28px rgba(255, 61, 240, 0.35),
+      inset 0 0 14px rgba(255, 118, 40, 0.22);
+  }
 
-    .ice-1 {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: iceFloat1 3.6s ease-in-out infinite;
-    }
-    .ice-2 {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: iceFloat2 4.2s ease-in-out infinite;
-    }
-    .ice-3 {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: iceFloat3 3.9s ease-in-out infinite;
-    }
+  .capsule-right {
+    border: 2.5px solid transparent;
+    background-image:
+      linear-gradient(180deg, rgba(24, 14, 66, 0.93), rgba(12, 8, 36, 0.96)),
+      linear-gradient(90deg, #4ef2ff, #8b5cf6, #ff3df0);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow:
+      0 0 18px rgba(78, 242, 255, 0.55),
+      0 0 28px rgba(139, 92, 246, 0.4),
+      inset 0 0 14px rgba(78, 242, 255, 0.18);
+  }
 
-    @keyframes iceFloat1 {
-      0%, 100% { transform: translateY(0px) rotate(-14deg); }
-      50% { transform: translateY(-4px) rotate(-8deg); }
-    }
-    @keyframes iceFloat2 {
-      0%, 100% { transform: translateY(-2px) rotate(14deg); }
-      50% { transform: translateY(3px) rotate(20deg); }
-    }
-    @keyframes iceFloat3 {
-      0%, 100% { transform: translateY(1px) rotate(-4deg); }
-      50% { transform: translateY(-3px) rotate(4deg); }
-    }
+  .amount-text {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .amount-cur {
+    color: #ffd35c;
+    text-shadow: 0 0 12px rgba(255, 174, 0, 0.85);
+  }
+  .amount-slash {
+    color: rgba(255, 255, 255, 0.55);
+    font-weight: 700;
+  }
+  .amount-target {
+    color: #ffffff;
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+  }
 
-    .fizz-dot {
-      animation: fizzRise var(--d, 2.8s) linear infinite;
-      animation-delay: var(--del, 0s);
-    }
+  .title-marquee-wrap {
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .title-text {
+    font-size: 16px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #ffffff;
+    white-space: nowrap;
+    text-shadow: 0 0 12px rgba(78, 242, 255, 0.8);
+  }
+  .title-marquee-wrap.scrolling {
+    justify-content: flex-start;
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  }
+  .title-marquee-wrap.scrolling .title-text {
+    display: inline-block;
+    padding-left: 100%;
+    animation: marqueeScroll 11s linear infinite;
+  }
+  @keyframes marqueeScroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
 
-    @keyframes fizzRise {
-      0% { transform: translateY(0px); opacity: 0; }
-      15% { opacity: 0.9; }
-      80% { opacity: 0.75; }
-      100% { transform: translateY(-135px); opacity: 0; }
-    }
+  /* QR Card sitting over 3D Pedestal */
+  .qr-dock {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .qr-dock.hidden-auto {
+    opacity: 0;
+    transform: translateX(-50%) translateY(20px) scale(0.88);
+    pointer-events: none;
+  }
 
-    .orbit-drift-slow {
-      animation: orbitDrift 5.5s ease-in-out infinite;
-    }
-    .orbit-drift-alt {
-      animation: orbitDriftAlt 6.2s ease-in-out infinite;
-    }
+  .qr-frame {
+    position: relative;
+    width: 152px;
+    height: 152px;
+    padding: 9px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, rgba(40, 14, 92, 0.96), rgba(18, 8, 48, 0.98));
+    border: 2.5px solid transparent;
+    background-image:
+      linear-gradient(145deg, rgba(44, 16, 102, 0.96), rgba(18, 8, 48, 0.98)),
+      linear-gradient(135deg, #4ef2ff, #a855f7, #ff3df0);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow:
+      0 0 22px rgba(155, 77, 255, 0.72),
+      0 0 38px rgba(78, 242, 255, 0.36),
+      0 10px 25px rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qr-frame.high-contrast {
+    background-image:
+      linear-gradient(145deg, #ffffff, #f8f5ff),
+      linear-gradient(135deg, #4ef2ff, #a855f7, #ff3df0);
+  }
 
-    @keyframes orbitDrift {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-5px); }
-    }
-    @keyframes orbitDriftAlt {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(5px); }
-    }
+  #qrCanvas, #qrCustomImg {
+    width: 130px;
+    height: 130px;
+    border-radius: 10px;
+    display: block;
+    object-fit: contain;
+  }
+  #qrCustomImg { display: none; }
 
-    /* 100%+ святкове світіння */
-    .goal-reached .glass-rim-pulse {
-      animation: rimPulse100 1.8s ease-in-out infinite;
-    }
-    @keyframes rimPulse100 {
-      0%, 100% { filter: drop-shadow(0 0 8px #4ce6ff) drop-shadow(0 0 18px #ff2ed1); }
-      50% { filter: drop-shadow(0 0 14px #ffc837) drop-shadow(0 0 28px #ff2ed1); }
-    }
+  .qr-twitch-badge {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #230c4d;
+    border: 2px solid #c084fc;
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .qr-frame.high-contrast .qr-twitch-badge {
+    background: #ffffff;
+    border-color: #7c3aed;
+  }
 
-    /* =====================================================================
-       РОЗДІЛЬНІ НЕОНОВІ КАПСУЛИ ПО ОБИДВА БОКИ ВІД НІЖКИ КЕЛИХА
-    ===================================================================== */
-    .split-capsules-row {
-      position: absolute;
-      top: 344px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 424px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 20;
-      pointer-events: none;
-    }
+  /* Floating Preview Controls (Hidden in ?obs=1) */
+  .top-controls {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  body.obs-mode .top-controls { display: none; }
 
-    .capsule-shell {
-      position: relative;
-      width: 196px;
-      height: 44px;
-      border-radius: 999px;
-      padding: 2px;
-      pointer-events: auto;
-    }
+  .ws-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    background: rgba(18, 10, 42, 0.88);
+    border: 1.5px solid rgba(155, 77, 255, 0.55);
+    color: #e9d5ff;
+    backdrop-filter: blur(8px);
+  }
+  .ws-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 8px #f59e0b;
+  }
+  .ws-pill.connected .ws-dot { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+  .ws-pill.error .ws-dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
 
-    /* Ліва капсула: теплий помаранчево-рожевий -> маджента/синій біля ніжки */
-    .capsule-left {
-      background: linear-gradient(90deg, #ff7b00 0%, #ff2ed1 52%, #4ce6ff 100%);
-      box-shadow:
-        0 0 16px rgba(255, 46, 209, 0.48),
-        0 0 14px rgba(255, 123, 0, 0.35),
-        0 6px 18px rgba(7, 2, 18, 0.72);
-    }
+  .btn-gear {
+    padding: 9px 15px;
+    border-radius: 999px;
+    border: 1.5px solid var(--neon-cyan);
+    background: rgba(20, 10, 48, 0.92);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(78, 242, 255, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  .btn-gear:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 22px rgba(78, 242, 255, 0.65);
+  }
 
-    /* Права капсула: блакитний біля ніжки -> електричний фіолетово-синій */
-    .capsule-right {
-      background: linear-gradient(90deg, #4ce6ff 0%, #6366f1 55%, #9b6bff 100%);
-      box-shadow:
-        0 0 16px rgba(76, 230, 255, 0.45),
-        0 0 16px rgba(155, 107, 255, 0.4),
-        0 6px 18px rgba(7, 2, 18, 0.72);
-    }
+  /* Settings Drawer */
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: -410px;
+    width: 390px;
+    max-width: 94vw;
+    height: 100vh;
+    background: rgba(14, 8, 34, 0.97);
+    border-left: 2px solid rgba(155, 77, 255, 0.6);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.75);
+    z-index: 200;
+    padding: 18px 20px 30px;
+    overflow-y: auto;
+    transition: right 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    backdrop-filter: blur(12px);
+  }
+  .drawer.open { right: 0; }
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    margin-bottom: 14px;
+  }
+  .drawer-head h2 {
+    font-size: 16px;
+    font-weight: 900;
+    background: linear-gradient(90deg, #4ef2ff, #ff62f2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .btn-close {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    color: #fff;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 17px;
+    cursor: pointer;
+  }
 
-    .capsule-inner {
-      width: 100%;
-      height: 100%;
-      border-radius: 999px;
-      background: rgba(18, 10, 42, 0.88);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 12px;
-      overflow: hidden;
-    }
-
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Плавний біжучий рядок (marquee) для довгих назв збору */
-    .marquee-track {
-      display: inline-flex;
-      white-space: nowrap;
-      align-items: center;
-    }
-
-    .marquee-track.is-scrolling {
-      animation: smoothMarquee 10s linear infinite;
-    }
-
-    @keyframes smoothMarquee {
-      0% { transform: translateX(0%); }
-      100% { transform: translateX(-50%); }
-    }
-
-    /* =====================================================================
-       КВАДРАТНА НЕОНОВА КАРТКА QR-КОДУ НА 3D ПІДСТАВЦІ
-    ===================================================================== */
-    .qr-dock {
-      position: absolute;
-      top: 404px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 30;
-      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .qr-dock.qr-hidden {
-      opacity: 0;
-      transform: translateX(-50%) scale(0.85) translateY(10px);
-      pointer-events: none;
-    }
-
-    .qr-square-shell {
-      position: relative;
-      width: 118px;
-      height: 118px;
-      border-radius: 16px;
-      padding: 2.5px;
-      background: linear-gradient(135deg, #9b6bff 0%, #ff2ed1 50%, #4ce6ff 100%);
-      box-shadow:
-        0 0 20px rgba(155, 107, 255, 0.65),
-        0 0 28px rgba(255, 46, 209, 0.4),
-        0 10px 26px rgba(6, 2, 18, 0.85);
-    }
-
-    .qr-square-inner {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      border-radius: 13.5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 8px;
-      overflow: hidden;
-      transition: background 0.25s ease;
-    }
-
-    /* Тема 1: Неон (як на референсі) */
-    .qr-theme-neon .qr-square-inner {
-      background: rgba(24, 11, 56, 0.92);
-      backdrop-filter: blur(8px);
-    }
-
-    /* Тема 2: Максимальний контраст (біла підкладка) */
-    .qr-theme-white .qr-square-inner {
-      background: #ffffff;
-    }
-
-    #qrRenderTarget {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #qrRenderTarget svg,
-    #qrRenderTarget img,
-    #qrRenderTarget canvas {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-
-    /* Центральний бейдж Twitch поверх QR (як на референсі) */
-    .qr-twitch-badge {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      background: #23104c;
-      border: 1.5px solid #c084fc;
-      box-shadow: 0 0 10px rgba(155, 107, 255, 0.85);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 5;
-      pointer-events: none;
-    }
-
-    .qr-theme-white .qr-twitch-badge {
-      background: #ffffff;
-      border-color: #9146ff;
-      box-shadow: 0 0 6px rgba(145, 70, 255, 0.4);
-    }
-
-    /* =====================================================================
-       СПЛИВАЮЧИЙ ДОНАТ ТА КОНФЕТТІ
-    ===================================================================== */
-    .donate-toast {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      transform: translate(-50%, 10px) scale(0.85);
-      z-index: 45;
-      padding: 6px 16px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #ff2ed1 0%, #ff7b00 55%, #ffc837 100%);
-      color: #ffffff;
-      font-weight: 900;
-      font-size: 14px;
-      white-space: nowrap;
-      box-shadow: 0 8px 24px rgba(255, 46, 209, 0.65);
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .donate-toast.show {
-      opacity: 1;
-      transform: translate(-50%, -14px) scale(1);
-    }
-
-    .sparkle-particle {
-      position: absolute;
-      pointer-events: none;
-      z-index: 40;
-      font-size: 16px;
-      animation: particleFly 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    @keyframes particleFly {
-      0% { opacity: 1; transform: translate(0, 0) scale(0.6) rotate(0deg); }
-      100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.25) rotate(var(--rot)); }
-    }
-
-    /* =====================================================================
-       ПАНЕЛЬ НАЛАШТУВАНЬ (DRAWER)
-    ===================================================================== */
-    .settings-drawer {
-      background: rgba(15, 8, 34, 0.97);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border-left: 1px solid rgba(155, 107, 255, 0.38);
-      box-shadow: -16px 0 42px rgba(0, 0, 0, 0.78);
-    }
-
-    .field-input {
-      width: 100%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(155, 107, 255, 0.35);
-      border-radius: 10px;
-      padding: 8px 11px;
-      color: #ffffff;
-      font-size: 13px;
-      outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    .field-input:focus {
-      border-color: var(--neon-cyan);
-      box-shadow: 0 0 0 3px rgba(76, 230, 255, 0.16);
-    }
-
-    .tab-btn.active {
-      background: linear-gradient(90deg, rgba(255, 46, 209, 0.28), rgba(76, 230, 255, 0.22));
-      border-color: rgba(76, 230, 255, 0.65);
-      color: #ffffff;
-    }
-
-    .drawer-scroll::-webkit-scrollbar {
-      width: 6px;
-    }
-    .drawer-scroll::-webkit-scrollbar-thumb {
-      background: rgba(155, 107, 255, 0.45);
-      border-radius: 999px;
-    }
-  </style>
+  .sec {
+    margin-bottom: 16px;
+    padding: 12px 13px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(155, 77, 255, 0.24);
+  }
+  .sec-title {
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: var(--neon-cyan);
+    margin-bottom: 10px;
+  }
+  .field { margin-bottom: 10px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #d8c8f7;
+    margin-bottom: 4px;
+  }
+  .field input[type="text"],
+  .field input[type="number"],
+  .field select {
+    width: 100%;
+    padding: 8px 11px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(155, 77, 255, 0.4);
+    background: rgba(11, 5, 28, 0.9);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    outline: none;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--neon-cyan);
+  }
+  .field input[type="range"] {
+    width: 100%;
+    accent-color: #ff7a00;
+  }
+  .row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e9dcff;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .btn {
+    flex: 1;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: none;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    color: #fff;
+    background: linear-gradient(135deg, #ff7a00, #ff3df0);
+    box-shadow: 0 4px 14px rgba(255, 92, 120, 0.35);
+  }
+  .btn.sec-btn {
+    background: rgba(155, 77, 255, 0.25);
+    border: 1px solid rgba(155, 77, 255, 0.55);
+    box-shadow: none;
+  }
+  .hint {
+    font-size: 11px;
+    line-height: 1.45;
+    color: #a796cc;
+    margin-top: 6px;
+  }
+</style>
 </head>
-<body class="bg-studio-grid flex items-center justify-center min-h-screen p-2">
+<body>
 
-  <!-- =====================================================================
-       ГОЛОВНИЙ ВІДЖЕТ: ЖИВИЙ КЕЛИХ АПЕРОЛЮ (ТОЧНА КОПІЯ РЕФЕРЕНСУ)
-  ===================================================================== -->
-  <main id="widgetRoot" class="widget-root">
-    <!-- Спливаючий напис при новому донаті -->
-    <div id="donateToast" class="donate-toast">+500 ₴ Дякую! 🐾</div>
+<div class="top-controls">
+  <div id="wsPill" class="ws-pill">
+    <span class="ws-dot"></span>
+    <span id="wsLabel">Streamer.bot: очікування...</span>
+  </div>
+  <button class="btn-gear" id="btnOpenSettings">⚙️ Налаштування</button>
+</div>
 
-    <!-- Шар частинок / конфетті -->
-    <div id="particleLayer" class="pointer-events-none absolute inset-0 overflow-visible z-40"></div>
+<div class="stage-wrap">
+  <div class="widget-stage" id="widgetStage">
+    <canvas id="fxCanvas" width="600" height="760"></canvas>
 
-    <!-- ВЕРХНІЙ ШАР: АПЕРОЛЬ (РЕАЛІСТИЧНЕ ФОТО З АВТО-ХРОМАКЕЄМ, ЛАПКИ ПОВЕРХ КРАЮ) -->
-    <div class="aperol-layer">
-      <div id="aperolMotion" class="aperol-motion">
-        <canvas id="aperolCanvas" class="hidden"></canvas>
-        <!-- Плейсхолдер, якщо aperol.png ще не додано (ховається в ?obs=1) -->
-        <div id="aperolPlaceholder" class="aperol-placeholder" title="Натисни, щоб завантажити фото Апероля">
-          <span class="text-2xl mb-1">🐾</span>
-          <span class="text-[11px] font-extrabold text-cyan-200 leading-snug">Додати фото Апероля</span>
-          <span class="text-[10px] font-semibold text-purple-200/80 mt-0.5">(aperol.png) ⚙️</span>
+    <!-- Donation Toast -->
+    <div id="donateToast" class="donate-toast">
+      <span class="amt" id="toastAmt">+100 ₴</span>
+      <span class="sep">•</span>
+      <span class="who" id="toastWho">Андрій</span>
+    </div>
+
+    <!-- Aperol Mascot sitting over glass rim -->
+    <div class="mascot-layer" id="mascotLayer">
+      <div class="mascot-inner" id="mascotInner">
+        <svg class="crown-badge" id="crownBadge" viewBox="0 0 80 60">
+          <defs>
+            <linearGradient id="crownGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff07c"/>
+              <stop offset="55%" stop-color="#ffb800"/>
+              <stop offset="100%" stop-color="#d97706"/>
+            </linearGradient>
+          </defs>
+          <path d="M10 46 L6 16 L24 30 L40 8 L56 30 L74 16 L70 46 Z" fill="url(#crownGrad)" stroke="#fff7c2" stroke-width="2.5" stroke-linejoin="round"/>
+          <rect x="10" y="45" width="60" height="8" rx="4" fill="#f59e0b" stroke="#fff7c2" stroke-width="2"/>
+          <circle cx="40" cy="8" r="4" fill="#fff7c2"/>
+          <circle cx="6" cy="16" r="3.5" fill="#fff7c2"/>
+          <circle cx="74" cy="16" r="3.5" fill="#fff7c2"/>
+          <circle cx="40" cy="36" r="4" fill="#ff3df0"/>
+        </svg>
+        <canvas id="mascotCanvas"></canvas>
+        <div class="mascot-placeholder" id="mascotPlaceholder" title="Клікни, щоб вибрати aperol.png">
+          🐾 Поклади поруч<br><b>aperol.png</b><br>або клікни тут
         </div>
       </div>
     </div>
 
-    <!-- ГОЛОВНИЙ SVG: АПЕЛЬСИН, НЕОНОВИЙ КЕЛИХ, РІДИНА, ОРБІТАЛЬНІ ДУГИ ТА 3D ПІДСТАВКА -->
-    <svg id="gobletSvg" viewBox="0 0 440 540" class="w-full h-full overflow-visible relative z-10" xmlns="http://www.w3.org/2000/svg">
+    <!-- Main Neon Cocktail Glass SVG (Exact Reference 2 Geometry) -->
+    <svg class="glass-svg" viewBox="0 0 600 760" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <!-- Неонове свічення (двошаровий bloom) -->
-        <filter id="cyanBloom" x="-35%" y="-35%" width="170%" height="170%">
-          <feGaussianBlur stdDeviation="4.5" result="blur1"/>
-          <feGaussianBlur stdDeviation="10" result="blur2"/>
+        <filter id="glowCyan" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="7" result="blur1"/>
+          <feGaussianBlur stdDeviation="2.5" result="blur2"/>
           <feMerge>
-            <feMergeNode in="blur2"/>
             <feMergeNode in="blur1"/>
+            <feMergeNode in="blur2"/>
             <feMergeNode in="SourceGraphic"/>
           </feMerge>
         </filter>
-
-        <filter id="softGlow" x="-35%" y="-35%" width="170%" height="170%">
-          <feGaussianBlur stdDeviation="3" result="blur"/>
+        <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="blur"/>
+          <feMerge>
+            <feMergeNode in="blur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+        <filter id="glowStrong" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="12" result="blur"/>
           <feMerge>
             <feMergeNode in="blur"/>
             <feMergeNode in="SourceGraphic"/>
           </feMerge>
         </filter>
 
-        <!-- Градієнт контуру келиха (неон ціан -> небесно-синій -> фіолетовий) -->
-        <linearGradient id="gobletNeonStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#4ce6ff"/>
-          <stop offset="52%" stop-color="#60a5fa"/>
-          <stop offset="100%" stop-color="#9b6bff"/>
+        <!-- Glass Stroke Gradients -->
+        <linearGradient id="glassRimGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#7df9ff"/>
+          <stop offset="48%" stop-color="#4ef2ff"/>
+          <stop offset="100%" stop-color="#c06bff"/>
+        </linearGradient>
+        <linearGradient id="glassFillTint" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#60d5ff" stop-opacity="0.16"/>
+          <stop offset="60%" stop-color="#7c3aed" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="#ff5500" stop-opacity="0.22"/>
         </linearGradient>
 
-        <!-- Скляний внутрішній фон чаші -->
-        <radialGradient id="glassInterior" cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stop-color="#2a1659" stop-opacity="0.45"/>
-          <stop offset="100%" stop-color="#0f0624" stop-opacity="0.72"/>
+        <!-- Aperol Liquid Gradients -->
+        <linearGradient id="aperolFront" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffd13b"/>
+          <stop offset="22%" stop-color="#ff8c00"/>
+          <stop offset="68%" stop-color="#ff4800"/>
+          <stop offset="100%" stop-color="#d61c00"/>
+        </linearGradient>
+        <linearGradient id="aperolBack" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ff9900" stop-opacity="0.82"/>
+          <stop offset="100%" stop-color="#b91c00" stop-opacity="0.9"/>
+        </linearGradient>
+
+        <!-- Orange Slice Gradient -->
+        <radialGradient id="orangeMeat" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff099"/>
+          <stop offset="40%" stop-color="#ff9d00"/>
+          <stop offset="85%" stop-color="#ff6200"/>
+          <stop offset="100%" stop-color="#ffd269"/>
         </radialGradient>
 
-        <!-- Градієнт рідини Апероль Шпріц (передня хвиля) -->
-        <linearGradient id="aperolFrontGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#ffc837"/>
-          <stop offset="28%" stop-color="#ff9900"/>
-          <stop offset="68%" stop-color="#ff6200"/>
-          <stop offset="100%" stop-color="#e62e00"/>
+        <!-- Orbital Arcs -->
+        <linearGradient id="arcLeftGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffd269"/>
+          <stop offset="50%" stop-color="#ff7a29"/>
+          <stop offset="100%" stop-color="#ff3df0"/>
+        </linearGradient>
+        <linearGradient id="arcRightGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4ef2ff"/>
+          <stop offset="55%" stop-color="#a855f7"/>
+          <stop offset="100%" stop-color="#ff3df0"/>
         </linearGradient>
 
-        <!-- Задня хвиля Апероль Шпріц -->
-        <linearGradient id="aperolBackGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#ff8c00"/>
-          <stop offset="100%" stop-color="#c42700"/>
+        <!-- Pedestal Gradient -->
+        <linearGradient id="pedestalGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ff3df0"/>
+          <stop offset="50%" stop-color="#4ef2ff"/>
+          <stop offset="100%" stop-color="#ff3df0"/>
         </linearGradient>
-
-        <!-- Орбітальні дуги -->
-        <linearGradient id="leftArcGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#ff2ed1" stop-opacity="0.15"/>
-          <stop offset="35%" stop-color="#ffc837"/>
-          <stop offset="75%" stop-color="#ff7b00"/>
-          <stop offset="100%" stop-color="#ff2ed1" stop-opacity="0.25"/>
-        </linearGradient>
-
-        <linearGradient id="rightArcGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#4ce6ff" stop-opacity="0.2"/>
-          <stop offset="40%" stop-color="#9b6bff"/>
-          <stop offset="80%" stop-color="#ff2ed1"/>
-          <stop offset="100%" stop-color="#ff7b00" stop-opacity="0.2"/>
-        </linearGradient>
-
-        <!-- Апельсинова долька -->
-        <radialGradient id="orangePulp" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#ffe066"/>
-          <stop offset="70%" stop-color="#ff8800"/>
-          <stop offset="100%" stop-color="#ff5500"/>
+        <radialGradient id="pedestalFill" cx="50%" cy="45%" r="55%">
+          <stop offset="0%" stop-color="#581c87" stop-opacity="0.9"/>
+          <stop offset="70%" stop-color="#1e0a42" stop-opacity="0.92"/>
+          <stop offset="100%" stop-color="#12052b" stop-opacity="0.95"/>
         </radialGradient>
 
-        <!-- 3D Підставка (Coaster) -->
-        <linearGradient id="pedestalOuter" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#ff2ed1"/>
-          <stop offset="50%" stop-color="#9b6bff"/>
-          <stop offset="100%" stop-color="#ff2ed1"/>
-        </linearGradient>
-
-        <linearGradient id="pedestalInner" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#4ce6ff"/>
-          <stop offset="50%" stop-color="#9b6bff"/>
-          <stop offset="100%" stop-color="#4ce6ff"/>
-        </linearGradient>
-
-        <!-- Кліп-маска строго по внутрішній чаші келиха -->
+        <!-- Glass Interior Clip Path (Bowl only: y from 230 to 472) -->
         <clipPath id="bowlClip">
-          <path d="M 134 146 C 110 215, 118 288, 178 320 C 194 328, 208 331, 220 331 C 232 331, 246 328, 262 320 C 322 288, 330 215, 306 146 Z" />
+          <path d="M 192 232
+                   C 178 308, 166 376, 200 426
+                   C 226 462, 266 474, 300 474
+                   C 334 474, 374 462, 400 426
+                   C 434 376, 422 308, 408 232
+                   Z"/>
         </clipPath>
       </defs>
 
-      <!-- =================================================================
-           1. ДЕКОРАТИВНІ ОРБІТАЛЬНІ НЕОНОВІ ДУГИ ТА КІЛЬЦЯ (ЯК НА РЕФЕРЕНСІ)
-      ================================================================== -->
-      <g class="orbit-drift-slow" filter="url(#softGlow)">
-        <!-- Ліва неонова дуга (золотисто-помаранчева -> рожева) -->
-        <path d="M 102 200 C 86 248, 96 298, 134 328" fill="none" stroke="url(#leftArcGrad)" stroke-width="4" stroke-linecap="round"/>
-        <!-- Ліві плаваючі кільця та точки -->
-        <circle cx="94" cy="108" r="5" fill="none" stroke="#ff9966" stroke-width="2" opacity="0.85"/>
-        <circle cx="72" cy="252" r="9.5" fill="rgba(255, 123, 0, 0.14)" stroke="#ffae66" stroke-width="2.2"/>
-        <circle cx="86" cy="289" r="5.5" fill="none" stroke="#ff85a2" stroke-width="2"/>
-        <circle cx="105" cy="316" r="2.5" fill="#ffc837"/>
-        <circle cx="64" cy="224" r="2" fill="#ff7b00" opacity="0.8"/>
+      <!-- Decorative Orbital Neon Arcs & Floating Rings (exact reference vibe) -->
+      <g filter="url(#glowSoft)" opacity="0.92">
+        <path d="M 142 325 C 128 388, 150 452, 204 484" fill="none" stroke="url(#arcLeftGrad)" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M 448 265 C 474 335, 462 418, 412 470" fill="none" stroke="url(#arcRightGrad)" stroke-width="5.5" stroke-linecap="round"/>
+
+        <!-- Floating Neon Rings -->
+        <circle class="orbit-ring" cx="122" cy="145" r="7" fill="none" stroke="#ff9d5c" stroke-width="3"/>
+        <circle class="orbit-ring" cx="164" cy="116" r="4" fill="none" stroke="#ffd27d" stroke-width="2.5"/>
+        <circle class="orbit-ring" cx="96" cy="364" r="11" fill="none" stroke="#ff9d5c" stroke-width="3.5"/>
+        <circle class="orbit-ring" cx="108" cy="306" r="3.5" fill="none" stroke="#ffd27d" stroke-width="2"/>
+        <circle class="orbit-ring" cx="116" cy="416" r="7" fill="none" stroke="#ff62d8" stroke-width="3"/>
+
+        <circle class="orbit-ring" cx="464" cy="148" r="6.5" fill="none" stroke="#ff9d5c" stroke-width="3"/>
+        <circle class="orbit-ring" cx="469" cy="182" r="4" fill="none" stroke="#c084fc" stroke-width="2.5"/>
+        <circle class="orbit-ring" cx="468" cy="214" r="7" fill="none" stroke="#ff82d8" stroke-width="3"/>
+        <circle class="orbit-ring" cx="478" cy="458" r="10.5" fill="none" stroke="#ff82d8" stroke-width="3.5"/>
+        <circle class="orbit-ring" cx="496" cy="422" r="3.5" fill="none" stroke="#4ef2ff" stroke-width="2"/>
       </g>
 
-      <g class="orbit-drift-alt" filter="url(#softGlow)">
-        <!-- Права неонова дуга (блакитна -> фіолетово-маджентова) -->
-        <path d="M 338 190 C 356 242, 344 294, 306 328" fill="none" stroke="url(#rightArcGrad)" stroke-width="4" stroke-linecap="round"/>
-        <!-- Праві верхні 3 кільця -->
-        <circle cx="332" cy="104" r="5" fill="none" stroke="#ffae66" stroke-width="2" opacity="0.85"/>
-        <circle cx="336" cy="126" r="3.8" fill="none" stroke="#ff85a2" stroke-width="1.8" opacity="0.85"/>
-        <circle cx="338" cy="150" r="5.2" fill="none" stroke="#c084fc" stroke-width="2" opacity="0.9"/>
-        <!-- Праві нижні кільця -->
-        <circle cx="342" cy="322" r="9.5" fill="rgba(155, 107, 255, 0.18)" stroke="#c084fc" stroke-width="2.2"/>
-        <circle cx="362" cy="292" r="3" fill="#4ce6ff" opacity="0.85"/>
-      </g>
-
-      <!-- =================================================================
-           2. АПЕЛЬСИНОВА ДОЛЬКА НА ВЕРХНЬОМУ ЛІВОМУ КРАЇ КЕЛИХА
-      ================================================================== -->
-      <g transform="translate(136, 146) rotate(-26)" filter="url(#softGlow)">
-        <!-- Зовнішня шкірка -->
-        <circle cx="0" cy="0" r="40" fill="#ff6a00" stroke="#ffd54f" stroke-width="3"/>
-        <!-- Біла прослойка -->
-        <circle cx="0" cy="0" r="34.5" fill="#fff3d1"/>
-        <!-- Соковита м'якоть -->
-        <circle cx="0" cy="0" r="31.5" fill="url(#orangePulp)"/>
-        <!-- Сегменти апельсина -->
-        <g stroke="#fff3d1" stroke-width="2.2" opacity="0.9">
-          <line x1="0" y1="-31" x2="0" y2="31"/>
-          <line x1="-31" y1="0" x2="31" y2="0"/>
-          <line x1="-22" y1="-22" x2="22" y2="22"/>
-          <line x1="-22" y1="22" x2="22" y2="-22"/>
+      <!-- Orange Slice on Top-Left Rim (behind glass rim) -->
+      <g transform="translate(186, 224) rotate(-22)" filter="url(#glowSoft)">
+        <circle cx="0" cy="0" r="56" fill="#ff7b00" stroke="#ffe184" stroke-width="5"/>
+        <circle cx="0" cy="0" r="48" fill="url(#orangeMeat)" stroke="#fff4cc" stroke-width="2.5"/>
+        <g stroke="#fff3c4" stroke-width="2.6" stroke-linecap="round" opacity="0.9">
+          <line x1="0" y1="-44" x2="0" y2="44"/>
+          <line x1="-44" y1="0" x2="44" y2="0"/>
+          <line x1="-31" y1="-31" x2="31" y2="31"/>
+          <line x1="31" y1="-31" x2="-31" y2="31"/>
         </g>
-        <!-- Центр -->
-        <circle cx="0" cy="0" r="4.5" fill="#fff3d1"/>
+        <circle cx="0" cy="0" r="6" fill="#fff5d6"/>
       </g>
 
-      <!-- =================================================================
-           3. 3D НЕОНОВА ПІДСТАВКА (PEDESTAL BASE) ВНИЗУ
-      ================================================================== -->
-      <g id="pedestalBase" transform="translate(220, 466)">
-        <!-- М'яке світіння під підставкою -->
-        <ellipse cx="0" cy="10" rx="126" ry="28" fill="#9b6bff" opacity="0.22" filter="url(#cyanBloom)"/>
-        <!-- Нижній об'ємний край 3D підставки -->
-        <path d="M -112 0 A 112 24 0 0 0 112 0 L 106 13 A 106 22 0 0 1 -106 13 Z"
-              fill="#1b0a3d" stroke="url(#pedestalOuter)" stroke-width="2.6" filter="url(#softGlow)"/>
-        <!-- Верхній еліпс підставки -->
-        <ellipse cx="0" cy="0" rx="112" ry="24" fill="#180a38" stroke="url(#pedestalOuter)" stroke-width="2.8" filter="url(#softGlow)"/>
-        <!-- Внутрішнє яскраве блакитне неонове кільце -->
-        <ellipse cx="0" cy="-2" rx="84" ry="15" fill="rgba(76, 230, 255, 0.08)" stroke="url(#pedestalInner)" stroke-width="2.6" filter="url(#cyanBloom)"/>
+      <!-- 3D Neon Pedestal Base -->
+      <g filter="url(#glowCyan)">
+        <ellipse cx="300" cy="686" rx="158" ry="34" fill="url(#pedestalFill)" stroke="#ff3df0" stroke-width="4"/>
+        <ellipse cx="300" cy="672" rx="154" ry="31" fill="url(#pedestalFill)" stroke="url(#pedestalGrad)" stroke-width="3.5"/>
+        <ellipse cx="300" cy="662" rx="122" ry="22" fill="rgba(22, 10, 56, 0.85)" stroke="#4ef2ff" stroke-width="3.5"/>
       </g>
 
-      <!-- =================================================================
-           4. НІЖКА КЕЛИХА (ПРОХОДИТЬ МІЖ ДВОМА КАПСУЛАМИ ДО ПІДСТАВКИ)
-      ================================================================== -->
-      <g id="gobletStem" filter="url(#cyanBloom)">
-        <path d="M 211 329
-                 C 212 365, 212 415, 206 446
-                 C 202 456, 186 462, 174 464
-                 L 266 464
-                 C 254 462, 238 456, 234 446
-                 C 228 415, 228 365, 229 329 Z"
-              fill="rgba(26, 16, 62, 0.8)" stroke="url(#gobletNeonStroke)" stroke-width="3" />
-        <!-- Скляний вертикальний блік на ніжці -->
-        <line x1="217" y1="336" x2="217" y2="444" stroke="#ffffff" stroke-width="2.2" opacity="0.55" stroke-linecap="round"/>
+      <!-- Glass Stem & Foot -->
+      <g filter="url(#glowCyan)">
+        <path d="M 278 474
+                 C 286 510, 286 588, 284 646
+                 C 282 658, 250 666, 250 666
+                 L 350 666
+                 C 350 666, 318 658, 316 646
+                 C 314 588, 314 510, 322 474 Z"
+              fill="rgba(78, 242, 255, 0.14)" stroke="url(#glassRimGrad)" stroke-width="5" stroke-linejoin="round"/>
+        <!-- Inner stem highlight -->
+        <line x1="296" y1="485" x2="294" y2="638" stroke="#bffbff" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
       </g>
 
-      <!-- =================================================================
-           5. ЧАША КЕЛИХА: ЗАДНЯ СТІНКА + АНІМОВАНА РІДИНА АПЕРОЛЬ ШПРІЦ
-      ================================================================== -->
-      <!-- Напівпрозора основа скла -->
-      <path d="M 131 144 C 106 216, 114 291, 176 324 C 193 333, 208 335, 220 335 C 232 335, 247 333, 264 324 C 326 291, 334 216, 309 144 Z"
-            fill="url(#glassInterior)" />
+      <!-- Glass Bowl Subtle Translucent Background -->
+      <path d="M 186 226
+               C 170 308, 158 380, 194 434
+               C 222 472, 264 482, 300 482
+               C 336 482, 378 472, 406 434
+               C 442 380, 430 308, 414 226
+               Q 300 242, 186 226 Z"
+            fill="url(#glassFillTint)"/>
 
-      <!-- Внутрішня рідина (обрізана по формі келиха) -->
+      <!-- Animated Aperol Spritz Liquid Inside Clipped Bowl -->
       <g clip-path="url(#bowlClip)">
-        <!-- Група рівня рідини: JS рухає translateY від 332px (0%) до 154px (100%) -->
-        <g id="liquidGroup" style="transform: translateY(258px); transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);">
-          <!-- Задня хвиля -->
+        <!-- Dynamic vertical level group moved by JS -->
+        <g id="liquidLevelGroup" transform="translate(0, 340)">
+          <!-- Back Wave -->
           <path class="wave-back"
-                d="M 0 10 Q 45 -3 90 10 T 180 10 T 270 10 T 360 10 T 450 10 T 540 10 L 540 240 L 0 240 Z"
-                fill="url(#aperolBackGrad)" opacity="0.85"/>
+                d="M 100 6
+                   Q 170 -10, 240 6 T 380 6 T 520 6 T 660 6 T 800 6
+                   L 800 320 L 100 320 Z"
+                fill="url(#aperolBack)"/>
 
-          <!-- Плаваючі напівпрозорі кубики льоду -->
-          <g opacity="0.92">
-            <rect class="ice-1" x="148" y="0" width="28" height="28" rx="6" fill="#fff7e6" fill-opacity="0.34" stroke="#ffffff" stroke-opacity="0.8" stroke-width="1.8"/>
-            <rect class="ice-2" x="218" y="-4" width="34" height="32" rx="7" fill="#fff7e6" fill-opacity="0.38" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.8"/>
-            <rect class="ice-3" x="262" y="4" width="24" height="24" rx="5" fill="#fff7e6" fill-opacity="0.28" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.5"/>
+          <!-- Floating Ice Cubes riding the liquid surface -->
+          <g opacity="0.82">
+            <g class="ice-cube-1">
+              <rect x="218" y="-14" width="38" height="34" rx="8" fill="rgba(255, 246, 224, 0.55)" stroke="#fff7df" stroke-width="2.5"/>
+              <path d="M 224 -8 L 248 -8 L 244 8" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.7"/>
+            </g>
+            <g class="ice-cube-2">
+              <rect x="314" y="-18" width="44" height="38" rx="9" fill="rgba(255, 245, 220, 0.62)" stroke="#ffffff" stroke-width="2.5"/>
+              <path d="M 322 -10 L 348 -10 L 344 10" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.8"/>
+            </g>
+            <g class="ice-cube-3">
+              <rect x="266" y="-8" width="32" height="28" rx="7" fill="rgba(255, 232, 188, 0.45)" stroke="#fff0cc" stroke-width="2"/>
+            </g>
           </g>
 
-          <!-- Передня яскрава хвиля Аперолю -->
+          <!-- Front Aperol Wave -->
           <path class="wave-front"
-                d="M 0 14 Q 45 2 90 14 T 180 14 T 270 14 T 360 14 T 450 14 T 540 14 L 540 240 L 0 240 Z"
-                fill="url(#aperolFrontGrad)" opacity="0.95"/>
+                d="M 100 10
+                   Q 170 26, 240 10 T 380 10 T 520 10 T 660 10 T 800 10
+                   L 800 320 L 100 320 Z"
+                fill="url(#aperolFront)"/>
 
-          <!-- Шипучі бульбашки просекко -->
-          <g fill="#fff6d6">
-            <circle class="fizz-dot" cx="152" cy="128" r="2.6" style="--d: 2.5s; --del: 0s;"/>
-            <circle class="fizz-dot" cx="176" cy="144" r="2.0" style="--d: 3.1s; --del: 0.5s;"/>
-            <circle class="fizz-dot" cx="204" cy="134" r="3.1" style="--d: 2.3s; --del: 1.0s;"/>
-            <circle class="fizz-dot" cx="228" cy="148" r="2.2" style="--d: 2.9s; --del: 0.3s;"/>
-            <circle class="fizz-dot" cx="254" cy="132" r="2.8" style="--d: 3.4s; --del: 1.4s;"/>
-            <circle class="fizz-dot" cx="278" cy="140" r="2.0" style="--d: 2.7s; --del: 0.8s;"/>
-            <circle class="fizz-dot" cx="190" cy="152" r="1.7" style="--d: 2.4s; --del: 1.7s;"/>
+          <!-- Bright Meniscus Surface Highlight -->
+          <path class="wave-front"
+                d="M 100 10
+                   Q 170 26, 240 10 T 380 10 T 520 10 T 660 10 T 800 10"
+                fill="none" stroke="#fff0a6" stroke-width="4" opacity="0.85"/>
+
+          <!-- Rising Effervescent Spritz Bubbles -->
+          <g id="bubblesGroup" fill="none" stroke="#ffe599" stroke-width="2">
+            <circle class="bubble" style="--dur:3.4s;--del:0.0s" cx="220" cy="185" r="5"/>
+            <circle class="bubble" style="--dur:4.1s;--del:0.7s" cx="252" cy="210" r="3.5"/>
+            <circle class="bubble" style="--dur:3.7s;--del:1.4s" cx="288" cy="220" r="6"/>
+            <circle class="bubble" style="--dur:4.5s;--del:0.3s" cx="316" cy="205" r="4"/>
+            <circle class="bubble" style="--dur:3.2s;--del:2.0s" cx="348" cy="195" r="5.5"/>
+            <circle class="bubble" style="--dur:4.8s;--del:1.1s" cx="378" cy="180" r="3.5"/>
+            <circle class="bubble" style="--dur:3.9s;--del:2.5s" cx="268" cy="175" r="4.5"/>
+            <circle class="bubble" style="--dur:4.3s;--del:1.8s" cx="332" cy="225" r="5"/>
+            <circle class="bubble" style="--dur:3.5s;--del:0.9s" cx="240" cy="195" r="3"/>
+            <circle class="bubble" style="--dur:4.0s;--del:2.8s" cx="302" cy="190" r="3.8"/>
           </g>
         </g>
+
+        <!-- Bottom Warm Inner Glow -->
+        <ellipse cx="300" cy="466" rx="88" ry="22" fill="#ffae00" opacity="0.28" filter="url(#glowStrong)"/>
       </g>
 
-      <!-- =================================================================
-           6. ПЕРЕДНІ СКЛЯНІ БЛІКИ ТА ПОДВІЙНИЙ НЕОНОВИЙ КОНТУР ЧАШІ
-      ================================================================== -->
-      <g class="glass-rim-pulse" pointer-events="none">
-        <!-- Зовнішній світящийся контур келиха -->
-        <path d="M 131 144 C 106 216, 114 291, 176 324 C 193 333, 208 335, 220 335 C 232 335, 247 333, 264 324 C 326 291, 334 216, 309 144"
-              fill="none" stroke="url(#gobletNeonStroke)" stroke-width="4.2" stroke-linecap="round" filter="url(#cyanBloom)"/>
-        <!-- Верхній край келиха (передня лінія, на яку лягають лапки Апероля) -->
-        <path d="M 131 144 Q 220 156 309 144"
-              fill="none" stroke="#70f3ff" stroke-width="3.6" stroke-linecap="round" filter="url(#cyanBloom)"/>
-        <!-- Glossy скляний блік зліва -->
-        <path d="M 144 166 C 128 214, 134 268, 172 302"
-              fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.28"/>
-        <!-- Тонкий неоновий блік справа -->
-        <path d="M 294 172 C 304 214, 298 260, 272 292"
-              fill="none" stroke="#4ce6ff" stroke-width="2.6" stroke-linecap="round" opacity="0.34"/>
+      <!-- Neon Outer Glass Rim & Bowl Contour (on top of liquid) -->
+      <g filter="url(#glowCyan)">
+        <path d="M 186 226
+                 C 170 308, 158 380, 194 434
+                 C 222 472, 264 482, 300 482
+                 C 336 482, 378 472, 406 434
+                 C 442 380, 430 308, 414 226"
+              fill="none" stroke="url(#glassRimGrad)" stroke-width="7" stroke-linecap="round"/>
+        <!-- Top Rim Curve -->
+        <path d="M 186 226 Q 300 242, 414 226"
+              fill="none" stroke="#9dfaff" stroke-width="6" stroke-linecap="round"/>
+        <!-- Crisp Inner White Core Line -->
+        <path d="M 186 226
+                 C 170 308, 158 380, 194 434
+                 C 222 472, 264 482, 300 482
+                 C 336 482, 378 472, 406 434
+                 C 442 380, 430 308, 414 226"
+              fill="none" stroke="#eaffff" stroke-width="2" opacity="0.85"/>
       </g>
+
+      <!-- Specular Glass Reflections -->
+      <path d="M 206 254 C 194 318, 192 372, 218 418"
+            fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.34"/>
+      <path d="M 396 254 C 406 312, 404 358, 386 404"
+            fill="none" stroke="#b9f6ff" stroke-width="4" stroke-linecap="round" opacity="0.28"/>
     </svg>
 
-    <!-- ===================================================================
-         7. РОЗДІЛЬНІ НЕОНОВІ КАПСУЛИ ПО ОБИДВА БОКИ ВІД НІЖКИ КЕЛИХА
-    ==================================================================== -->
-    <section class="split-capsules-row">
-      <!-- Ліва капсула: Сума донатів -->
-      <div class="capsule-shell capsule-left">
-        <div class="capsule-inner tabular-nums">
-          <span id="currentDisplay" class="text-[14px] font-black text-amber-300 drop-shadow-[0_0_8px_rgba(255,200,55,0.65)]">1 250 ₴</span>
-          <span class="mx-1.5 text-purple-300/80 font-extrabold text-[13px]">/</span>
-          <span id="targetDisplay" class="text-[14px] font-extrabold text-white">3 000 ₴</span>
+    <!-- Two Split Neon Capsules -->
+    <div class="capsules-row">
+      <div class="capsule capsule-left">
+        <div class="amount-text">
+          <span class="amount-cur" id="dispCurrent">1 250 ₴</span>
+          <span class="amount-slash">/</span>
+          <span class="amount-target" id="dispTarget">3 000 ₴</span>
         </div>
       </div>
-
-      <!-- Права капсула: Назва збору (з авто-marquee для довгих назв) -->
-      <div class="capsule-shell capsule-right">
-        <div id="titleViewport" class="capsule-inner">
-          <div id="titleTrack" class="marquee-track">
-            <span id="goalTitleText" class="text-[13px] font-extrabold uppercase tracking-wide text-white">АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ</span>
-          </div>
+      <div class="capsule capsule-right">
+        <div class="title-marquee-wrap" id="titleWrap">
+          <span class="title-text" id="dispTitle">АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ</span>
         </div>
       </div>
-    </section>
+    </div>
 
-    <!-- ===================================================================
-         8. КВАДРАТНА НЕОНОВА КАРТКА QR-КОДУ НА 3D ПІДСТАВЦІ
-    ==================================================================== -->
-    <section id="qrDock" class="qr-dock qr-theme-neon">
-      <div class="qr-square-shell">
-        <div class="qr-square-inner">
-          <div id="qrRenderTarget"></div>
-          <!-- Центральний логотип Twitch (як на референсі) -->
-          <div id="qrTwitchBadge" class="qr-twitch-badge">
-            <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/>
-            </svg>
-          </div>
+    <!-- QR Dock on Pedestal -->
+    <div class="qr-dock" id="qrDock">
+      <div class="qr-frame" id="qrFrame">
+        <canvas id="qrCanvas" width="130" height="130"></canvas>
+        <img id="qrCustomImg" alt="QR" />
+        <div class="qr-twitch-badge" id="qrBadge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M4 2L2 6V20H7V23L10 20H14L22 12V2H4ZM20 11L17 14H12L9 17V14H5V4H20V11Z" fill="#a855f7"/>
+            <rect x="15" y="7" width="2" height="5" fill="#4ef2ff"/>
+            <rect x="10" y="7" width="2" height="5" fill="#4ef2ff"/>
+          </svg>
         </div>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
+</div>
 
-  <!-- =====================================================================
-       ДИСКРЕТНА КНОПКА НАЛАШТУВАНЬ (ХОВАЄТЬСЯ В ?obs=1, ГАРЯЧА КЛАВІША S)
-  ===================================================================== -->
-  <button id="btnOpenSettings" type="button" class="fixed top-4 right-4 z-40 px-3.5 py-2 rounded-xl text-xs font-extrabold text-white bg-[#170a33]/90 border border-purple-400/50 hover:border-cyan-400 hover:shadow-[0_0_16px_rgba(76,230,255,0.4)] active:scale-95 transition">
-    ⚙️ Налаштування
-  </button>
-
-  <!-- Системне сповіщення (замість alert) -->
-  <div id="sysToast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#160a30]/95 border border-cyan-400/60 text-cyan-100 text-xs font-bold shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
-    Готово!
+<!-- Settings Drawer -->
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2>🍹 Келих Аперолю — Налаштування</h2>
+    <button class="btn-close" id="btnClose">✕</button>
   </div>
 
-  <!-- =====================================================================
-       ПАНЕЛЬ НАЛАШТУВАНЬ (3 ВКЛАДКИ УКРАЇНСЬКОЮ)
-  ===================================================================== -->
-  <aside id="settingsDrawer" class="settings-drawer fixed top-0 right-0 h-full w-full max-w-[410px] z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
-    <!-- Шапка -->
-    <div class="flex items-center justify-between px-5 py-4 border-b border-purple-500/30">
-      <div>
-        <h2 class="text-sm font-black uppercase tracking-wider text-white">⚙️ Налаштування віджета</h2>
-        <p class="text-[11px] text-purple-300/80">AlonaDomik • Клавіша S</p>
-      </div>
-      <button id="btnCloseSettings" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-pink-500/35 text-white font-bold transition">✕</button>
+  <!-- 1. Streamer.bot WebSocket -->
+  <div class="sec">
+    <div class="sec-title">1. Підключення Streamer.bot (WebSocket)</div>
+    <div class="field">
+      <label><span>Адреса WebSocket</span><span id="wsStatusShort" style="color:#4ef2ff">...</span></label>
+      <input type="text" id="inWsUrl" value="ws://127.0.0.1:8080/" />
     </div>
-
-    <!-- Вкладки -->
-    <div class="grid grid-cols-3 gap-1.5 px-5 pt-3 pb-2 border-b border-purple-500/20 text-[11px] font-extrabold">
-      <button type="button" data-tab="tab1" class="tab-btn active py-2 px-1 rounded-xl border border-white/10 text-purple-200 transition">1. Збір</button>
-      <button type="button" data-tab="tab2" class="tab-btn py-2 px-1 rounded-xl border border-white/10 text-purple-200 transition">2. Апероль і QR</button>
-      <button type="button" data-tab="tab3" class="tab-btn py-2 px-1 rounded-xl border border-white/10 text-purple-200 transition">3. GitHub + OBS</button>
+    <div class="field">
+      <label>Назва Action синхронізації у Streamer.bot</label>
+      <input type="text" id="inSyncAction" value="Widgets — Sync" />
     </div>
-
-    <!-- Контент вкладок -->
-    <div class="drawer-scroll flex-1 overflow-y-auto px-5 py-4 text-xs">
-
-      <!-- ВКЛАДКА 1: ЗБІР І DONATELLO -->
-      <div id="tab1" class="tab-pane space-y-4">
-        <div class="space-y-3 bg-white/[0.03] p-3.5 rounded-2xl border border-purple-500/25">
-          <div>
-            <label class="block text-purple-200 font-semibold mb-1">Назва збору</label>
-            <input id="inpGoalTitle" type="text" class="field-input" placeholder="АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ" />
-          </div>
-
-          <div class="grid grid-cols-3 gap-2">
-            <div>
-              <label class="block text-purple-200 font-semibold mb-1">Факт донатів</label>
-              <input id="inpCurrent" type="number" min="0" step="10" class="field-input tabular-nums" />
-            </div>
-            <div>
-              <label class="block text-purple-200 font-semibold mb-1">Ціль збору</label>
-              <input id="inpTarget" type="number" min="1" step="50" class="field-input tabular-nums" />
-            </div>
-            <div>
-              <label class="block text-purple-200 font-semibold mb-1">Валюта</label>
-              <input id="inpCurrency" type="text" maxlength="4" class="field-input text-center font-bold" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-4 gap-1.5 pt-1">
-            <button type="button" id="btnTest100" class="py-2 rounded-lg font-bold bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/30">+100 ₴</button>
-            <button type="button" id="btnTest500" class="py-2 rounded-lg font-bold bg-amber-500/25 hover:bg-amber-500/45 text-amber-200 border border-amber-400/35">+500 ₴</button>
-            <button type="button" id="btnTestFull" class="py-2 rounded-lg font-bold bg-pink-500/25 hover:bg-pink-500/45 text-pink-200 border border-pink-400/35">100% Тест</button>
-            <button type="button" id="btnTestReset" class="py-2 rounded-lg font-bold bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 border border-rose-400/30">Скинути</button>
-          </div>
-        </div>
-
-        <div class="space-y-3 bg-white/[0.03] p-3.5 rounded-2xl border border-purple-500/25">
-          <h3 class="text-[11px] font-black uppercase tracking-wider text-cyan-300">Donatello та API</h3>
-          <div>
-            <label class="block text-purple-200 font-semibold mb-1">Посилання сторінки Donatello (для QR)</label>
-            <input id="inpDonatelloUrl" type="text" class="field-input" placeholder="https://donatello.to/AlonaDomik" />
-          </div>
-
-          <div class="pt-2 border-t border-white/10 space-y-2.5">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input id="inpApiEnabled" type="checkbox" class="w-4 h-4 accent-[#ff2ed1]" />
-              <span class="font-bold text-purple-100">Автооновлення через Donatello API</span>
-            </label>
-            <div>
-              <label class="block text-purple-200 mb-1">Donatello API Token (X-Token)</label>
-              <input id="inpApiToken" type="password" class="field-input" placeholder="Токен з кабінету Donatello" />
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-purple-200 mb-1">Інтервал (сек)</label>
-                <input id="inpApiInterval" type="number" min="10" max="300" class="field-input" />
-              </div>
-              <div>
-                <label class="block text-purple-200 mb-1">Базова поправка (+)</label>
-                <input id="inpApiOffset" type="number" step="10" class="field-input" />
-              </div>
-            </div>
-            <button id="btnCheckApi" type="button" class="w-full py-2 rounded-xl font-bold text-cyan-200 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 transition">
-              🔌 Перевірити підключення API
-            </button>
-            <div id="apiStatus" class="text-[11px] leading-relaxed p-2.5 rounded-xl bg-black/35 border border-white/10 text-purple-200/85">
-              Статус API: вимкнено.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ВКЛАДКА 2: АПЕРОЛЬ І QR-КОД -->
-      <div id="tab2" class="tab-pane hidden space-y-4">
-        <!-- Блок Апероля -->
-        <div class="space-y-3 bg-white/[0.03] p-3.5 rounded-2xl border border-purple-500/25">
-          <h3 class="text-[11px] font-black uppercase tracking-wider text-amber-300">Шпіц Апероль (aperol.png)</h3>
-          <div>
-            <label class="block text-purple-200 mb-1">Шлях у GitHub або URL</label>
-            <input id="inpAperolUrl" type="text" class="field-input" placeholder="./aperol.png" />
-          </div>
-          <div>
-            <label class="block text-purple-200 mb-1">Або завантажити з диска (збережеться локально)</label>
-            <input id="inpAperolFile" type="file" accept="image/*" class="block w-full text-[11px] text-purple-200 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-purple-600 file:text-white cursor-pointer" />
-          </div>
-
-          <div class="pt-2 border-t border-white/10 space-y-2.5">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-purple-200 mb-1">Вирізання фону (Chroma-Key)</label>
-                <select id="inpChromaMode" class="field-input">
-                  <option value="auto" class="bg-[#120826]">Авто (якщо зелений)</option>
-                  <option value="on" class="bg-[#120826]">Увімк. (зелений фон)</option>
-                  <option value="off" class="bg-[#120826]">Вимк. (прозорий PNG)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-purple-200 mb-1">Чутливість: <span id="lblChromaTol">48</span></label>
-                <input id="inpChromaTol" type="range" min="15" max="110" class="w-full accent-[#4ce6ff] mt-2" />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-purple-200 mb-1">Масштаб Апероля: <span id="lblAperolScale">100%</span></label>
-              <input id="inpAperolScale" type="range" min="50" max="180" class="w-full accent-[#ffc837]" />
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-purple-200 mb-1">Зсув X: <span id="lblAperolX">0px</span></label>
-                <input id="inpAperolX" type="range" min="-80" max="80" class="w-full accent-[#ff2ed1]" />
-              </div>
-              <div>
-                <label class="block text-purple-200 mb-1">Зсув Y: <span id="lblAperolY">0px</span></label>
-                <input id="inpAperolY" type="range" min="-80" max="80" class="w-full accent-[#ff2ed1]" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Блок QR-коду -->
-        <div class="space-y-3 bg-white/[0.03] p-3.5 rounded-2xl border border-purple-500/25">
-          <h3 class="text-[11px] font-black uppercase tracking-wider text-cyan-300">Налаштування QR-коду</h3>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-purple-200 mb-1">Джерело QR</label>
-              <select id="inpQrSource" class="field-input">
-                <option value="auto" class="bg-[#120826]">Авто з Donatello URL</option>
-                <option value="custom" class="bg-[#120826]">Власна картинка</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-purple-200 mb-1">Стиль QR</label>
-              <select id="inpQrTheme" class="field-input">
-                <option value="neon" class="bg-[#120826]">Неон (як на референсі)</option>
-                <option value="white" class="bg-[#120826]">Білий контрастний</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="boxQrCustom" class="hidden space-y-2">
-            <input id="inpQrCustomUrl" type="text" class="field-input" placeholder="./qr.png або URL картинки" />
-            <input id="inpQrFile" type="file" accept="image/*" class="block w-full text-[11px] text-purple-200 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-cyan-600 file:text-white cursor-pointer" />
-          </div>
-
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input id="inpQrTwitchIcon" type="checkbox" class="w-4 h-4 accent-[#9b6bff]" />
-            <span class="font-semibold text-purple-100">Іконка Twitch у центрі QR</span>
-          </label>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-purple-200 mb-1">Показ QR</label>
-              <select id="inpQrVisibility" class="field-input">
-                <option value="always" class="bg-[#120826]">Завжди видно</option>
-                <option value="timer" class="bg-[#120826]">Автопоказ за таймером</option>
-              </select>
-            </div>
-            <div id="boxQrTimer" class="hidden grid grid-cols-2 gap-1">
-              <div>
-                <label class="block text-[10px] text-purple-200 mb-1">Кожні(с)</label>
-                <input id="inpQrEvery" type="number" min="15" max="600" class="field-input !px-2" />
-              </div>
-              <div>
-                <label class="block text-[10px] text-purple-200 mb-1">Показ(с)</label>
-                <input id="inpQrShowFor" type="number" min="5" max="120" class="field-input !px-2" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ВКЛАДКА 3: GITHUB + OBS -->
-      <div id="tab3" class="tab-pane hidden space-y-4">
-        <div class="space-y-3 bg-white/[0.03] p-3.5 rounded-2xl border border-purple-500/25">
-          <h3 class="text-[11px] font-black uppercase tracking-wider text-purple-300">Вигляд у прев'ю та OBS</h3>
-
-          <div>
-            <label class="block text-purple-200 mb-1">Загальний масштаб віджета: <span id="lblWidgetScale">100%</span></label>
-            <input id="inpWidgetScale" type="range" min="50" max="140" class="w-full accent-[#4ce6ff]" />
-          </div>
-
-          <label class="flex items-center gap-2 cursor-pointer pt-1">
-            <input id="inpShowGrid" type="checkbox" class="w-4 h-4 accent-[#9b6bff]" />
-            <span class="font-semibold text-purple-100">Показати темну сітку (прев'ю)</span>
-          </label>
-
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input id="inpPollGithub" type="checkbox" class="w-4 h-4 accent-[#4ce6ff]" />
-            <span class="font-semibold text-purple-100">Авточитання <code class="text-cyan-300">./config.json</code> (30с)</span>
-          </label>
-        </div>
-
-        <div class="space-y-2.5 bg-white/[0.03] p-3.5 rounded-2xl border border-purple-500/25">
-          <button id="btnDownloadConfig" type="button" class="w-full py-2.5 rounded-xl font-bold text-cyan-200 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 transition">
-            📥 Завантажити config.json (для GitHub)
-          </button>
-          <button id="btnCopyObsUrl" type="button" class="w-full py-2.5 rounded-xl font-black text-white bg-gradient-to-r from-[#ff2ed1] via-[#9b6bff] to-[#4ce6ff] hover:brightness-110 active:scale-[0.99] transition shadow-lg">
-            🔗 Копіювати посилання для OBS (?obs=1)
-          </button>
-          <button id="btnFactoryReset" type="button" class="w-full py-2 rounded-xl font-bold text-rose-300 bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/30 transition">
-            🔄 Скинути всі налаштування
-          </button>
-        </div>
-      </div>
-
+    <div class="btn-row">
+      <button class="btn sec-btn" id="btnWsReconnect">🔌 Перепідключити</button>
+      <button class="btn" id="btnTestDonate">🎉 Тест +100 ₴</button>
     </div>
-  </aside>
+    <div class="hint">Усі дані збору (назва, ціль, факт, QR) приходять автоматично зі Streamer.bot одночасно на обидва віджети.</div>
+  </div>
 
-  <script>
-    /**
-     * =========================================================================
-     * AlonaDomik — Варіант 2: Живий келих Аперолю (Точний референс)
-     * Однофайловий віджет для GitHub Pages + OBS Browser Source
-     * =========================================================================
-     */
-    const STORAGE_KEY = 'alonadomik_aperol_goblet_ref_v3';
+  <!-- 2. Local Preview / Manual Override -->
+  <div class="sec">
+    <div class="sec-title">2. Перевірка збору (локально)</div>
+    <div class="field">
+      <label>Назва збору</label>
+      <input type="text" id="inTitle" />
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Зібрано (факт)</label>
+        <input type="number" id="inCurrent" step="1" />
+      </div>
+      <div class="field">
+        <label>Ціль збору</label>
+        <input type="number" id="inTarget" step="1" />
+      </div>
+    </div>
+    <div class="field">
+      <label>Валюта</label>
+      <input type="text" id="inCurrency" maxlength="6" />
+    </div>
+  </div>
 
-    const DEFAULT_CFG = {
-      goalTitle: 'АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ',
-      currentAmount: 1250,
-      targetAmount: 3000,
-      currency: '₴',
-      donatelloUrl: 'https://donatello.to/AlonaDomik',
-      apiEnabled: false,
-      apiToken: '',
-      apiInterval: 20,
-      apiOffset: 0,
-      aperolUrl: './aperol.png',
-      chromaMode: 'auto',      // 'auto' | 'on' | 'off'
-      chromaTolerance: 48,
-      aperolScale: 100,
-      aperolX: 0,
-      aperolY: 0,
-      qrSource: 'auto',        // 'auto' | 'custom'
-      qrCustomUrl: '',
-      qrTheme: 'neon',         // 'neon' | 'white'
-      qrTwitchIcon: true,
-      qrVisibility: 'always',  // 'always' | 'timer'
-      qrEvery: 60,
-      qrShowFor: 15,
-      widgetScale: 100,
-      showGrid: true,
-      pollGithub: true
+  <!-- 3. QR Code -->
+  <div class="sec">
+    <div class="sec-title">3. QR-код</div>
+    <div class="field">
+      <label>Посилання Donatello (для QR)</label>
+      <input type="text" id="inQrUrl" />
+    </div>
+    <div class="field">
+      <label>Свій QR-файл (необов'язково, URL або файл)</label>
+      <input type="text" id="inQrImg" placeholder="Наприклад ./qr.png або залиш порожнім" />
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Стиль QR</label>
+        <select id="inQrStyle">
+          <option value="neon">Неоновий (як на фото)</option>
+          <option value="white">Контрастний білий</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Режим показу</label>
+        <select id="inQrMode">
+          <option value="always">Завжди на екрані</option>
+          <option value="auto">Автопоказ (таймер)</option>
+          <option value="hidden">Приховати QR</option>
+        </select>
+      </div>
+    </div>
+    <label class="check-row"><input type="checkbox" id="inQrBadge" checked /> Показувати логотип Twitch по центру QR</label>
+  </div>
+
+  <!-- 4. Mascot & Chroma-Key -->
+  <div class="sec">
+    <div class="sec-title">4. Шпіц Апероль (aperol.png)</div>
+    <div class="field">
+      <label>Шлях до картинки (або завантаж файл)</label>
+      <input type="text" id="inMascotSrc" value="./aperol.png" />
+    </div>
+    <input type="file" id="inMascotFile" accept="image/*" style="display:none" />
+    <div class="btn-row" style="margin-bottom:10px">
+      <button class="btn sec-btn" id="btnPickMascot">🖼️ Обрати файл з ПК</button>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label><span>Масштаб</span><span id="valScale">100%</span></label>
+        <input type="range" id="inScale" min="60" max="150" value="100" />
+      </div>
+      <div class="field">
+        <label><span>Висота Y</span><span id="valY">0px</span></label>
+        <input type="range" id="inY" min="-60" max="60" value="0" />
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label><span>Зсув X</span><span id="valX">0px</span></label>
+        <input type="range" id="inX" min="-60" max="60" value="0" />
+      </div>
+      <div class="field">
+        <label><span>Хромакей поріг</span><span id="valChroma">46</span></label>
+        <input type="range" id="inChroma" min="15" max="95" value="46" />
+      </div>
+    </div>
+    <div class="field">
+      <label><span>Придушення зеленого (Spill)</span><span id="valSpill">85%</span></label>
+      <input type="range" id="inSpill" min="0" max="100" value="85" />
+    </div>
+    <div class="hint">Якщо <code>aperol.png</code> вже прозорий — хромакей пропускається автоматично.</div>
+  </div>
+
+  <!-- 5. OBS URL -->
+  <div class="sec">
+    <div class="sec-title">5. Посилання для OBS (600 × 760)</div>
+    <div class="btn-row">
+      <button class="btn sec-btn" id="btnCopyObs">📋 Скопіювати URL (?obs=1)</button>
+      <button class="btn sec-btn" id="btnReset">↺ Скинути</button>
+    </div>
+    <div class="hint">Клавіша <b>S</b> відкриває/закриває цю панель у режимі Interact в OBS.</div>
+  </div>
+</aside>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'alona_aperol_glass_v3';
+  const urlParams = new URLSearchParams(window.location.search);
+  const isObs = urlParams.get('obs') === '1';
+
+  if (isObs) document.body.classList.add('obs-mode');
+  else document.body.classList.add('preview-mode');
+
+  const DEFAULTS = {
+    wsUrl: urlParams.get('ws') || 'ws://127.0.0.1:8080/',
+    syncAction: 'Widgets — Sync',
+    title: 'АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ',
+    current: 1250,
+    target: 3000,
+    currency: '₴',
+    qrUrl: 'https://donatello.to/AlonaDomik',
+    qrImg: '',
+    qrStyle: 'neon',
+    qrMode: 'always',
+    qrBadge: true,
+    mascotSrc: './aperol.png',
+    scale: 100,
+    offsetX: 0,
+    offsetY: 0,
+    chroma: 46,
+    spill: 85
+  };
+
+  let state = { ...DEFAULTS };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state = { ...state, ...saved };
+  } catch {}
+  if (urlParams.get('ws')) state.wsUrl = urlParams.get('ws');
+
+  // DOM refs
+  const $ = id => document.getElementById(id);
+  const dispCurrent = $('dispCurrent');
+  const dispTarget = $('dispTarget');
+  const dispTitle = $('dispTitle');
+  const titleWrap = $('titleWrap');
+  const liquidGroup = $('liquidLevelGroup');
+  const crownBadge = $('crownBadge');
+  const mascotInner = $('mascotInner');
+  const mascotCanvas = $('mascotCanvas');
+  const mascotPlaceholder = $('mascotPlaceholder');
+  const qrDock = $('qrDock');
+  const qrFrame = $('qrFrame');
+  const qrCanvas = $('qrCanvas');
+  const qrCustomImg = $('qrCustomImg');
+  const qrBadge = $('qrBadge');
+  const donateToast = $('donateToast');
+  const toastAmt = $('toastAmt');
+  const toastWho = $('toastWho');
+  const wsPill = $('wsPill');
+  const wsLabel = $('wsLabel');
+  const wsStatusShort = $('wsStatusShort');
+  const drawer = $('drawer');
+
+  // Responsive scaling inside OBS viewport
+  function fitStage() {
+    const stage = $('widgetStage');
+    const sx = window.innerWidth / 600;
+    const sy = window.innerHeight / 760;
+    const s = Math.min(sx, sy, 1);
+    stage.style.transform = `scale(${s})`;
+  }
+  window.addEventListener('resize', fitStage);
+  fitStage();
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  }
+
+  function fmtNum(n) {
+    const val = Math.round(Number(n) || 0);
+    return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  // Smooth animated counter & liquid level
+  let displayedCurrent = state.current;
+  let targetLevelY = 340;
+  let currentLevelY = 472;
+  let splashBoost = 0;
+
+  function calcLiquidY(cur, tgt) {
+    const pct = Math.max(0, Math.min(1, tgt > 0 ? cur / tgt : 0));
+    // Bowl interior spans y=468 (0%) to y=246 (100%)
+    return 468 - pct * (468 - 246);
+  }
+
+  function animateLoop() {
+    // Smooth counter
+    const diff = state.current - displayedCurrent;
+    if (Math.abs(diff) > 0.4) {
+      displayedCurrent += diff * 0.12;
+      dispCurrent.textContent = `${fmtNum(displayedCurrent)} ${state.currency}`;
+    } else if (displayedCurrent !== state.current) {
+      displayedCurrent = state.current;
+      dispCurrent.textContent = `${fmtNum(displayedCurrent)} ${state.currency}`;
+    }
+
+    // Smooth liquid level with subtle splash bounce
+    targetLevelY = calcLiquidY(state.current, state.target);
+    currentLevelY += (targetLevelY - currentLevelY) * 0.08;
+    if (splashBoost > 0.1) splashBoost *= 0.92; else splashBoost = 0;
+    const bounce = splashBoost ? Math.sin(performance.now() * 0.025) * splashBoost : 0;
+    liquidGroup.setAttribute('transform', `translate(0, ${(currentLevelY + bounce).toFixed(1)})`);
+
+    updateParticles();
+    requestAnimationFrame(animateLoop);
+  }
+
+  function renderUI() {
+    dispCurrent.textContent = `${fmtNum(displayedCurrent)} ${state.currency}`;
+    dispTarget.textContent = `${fmtNum(state.target)} ${state.currency}`;
+    dispTitle.textContent = state.title || 'ЗБІР';
+
+    // Marquee check
+    titleWrap.classList.remove('scrolling');
+    requestAnimationFrame(() => {
+      if (dispTitle.scrollWidth > titleWrap.clientWidth + 4) {
+        titleWrap.classList.add('scrolling');
+      }
+    });
+
+    // Crown at 100%+
+    const reached = state.target > 0 && state.current >= state.target;
+    crownBadge.classList.toggle('show', reached);
+
+    // Mascot positioning
+    const layer = $('mascotLayer');
+    layer.style.transform = `translateX(calc(-50% + ${state.offsetX}px)) translateY(${state.offsetY}px) scale(${state.scale / 100})`;
+
+    renderQR();
+    setupQrTimer();
+  }
+
+  // --- QR Code Renderer ---
+  function renderQR() {
+    qrFrame.classList.toggle('high-contrast', state.qrStyle === 'white');
+    qrBadge.style.display = state.qrBadge ? 'flex' : 'none';
+
+    if (state.qrMode === 'hidden') {
+      qrDock.style.display = 'none';
+      return;
+    }
+    qrDock.style.display = 'flex';
+
+    if (state.qrImg && state.qrImg.trim()) {
+      qrCanvas.style.display = 'none';
+      qrCustomImg.style.display = 'block';
+      qrCustomImg.src = state.qrImg.trim();
+      return;
+    }
+
+    qrCustomImg.style.display = 'none';
+    qrCanvas.style.display = 'block';
+
+    const ctx = qrCanvas.getContext('2d');
+    const size = 130;
+    ctx.clearRect(0, 0, size, size);
+
+    const url = (state.qrUrl || 'https://donatello.to/AlonaDomik').trim();
+    try {
+      if (typeof qrcode === 'function') {
+        const qr = qrcode(0, 'H');
+        qr.addData(url);
+        qr.make();
+        const count = qr.getModuleCount();
+        const pad = 6;
+        const cell = (size - pad * 2) / count;
+
+        // Background
+        if (state.qrStyle === 'white') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+        } else {
+          const bg = ctx.createLinearGradient(0, 0, size, size);
+          bg.addColorStop(0, '#2a0e5e');
+          bg.addColorStop(1, '#18073d');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, size, size);
+        }
+
+        // Modules
+        const fg = state.qrStyle === 'white' ? '#1c093d' : '#f3e8ff';
+        ctx.fillStyle = fg;
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect(pad + c * cell, pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
+        return;
+      }
+    } catch {}
+
+    // Fallback image API if offline CDN unavailable
+    qrCanvas.style.display = 'none';
+    qrCustomImg.style.display = 'block';
+    qrCustomImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&ecc=H&data=${encodeURIComponent(url)}`;
+  }
+
+  let qrTimer = null;
+  function setupQrTimer() {
+    clearInterval(qrTimer);
+    qrDock.classList.remove('hidden-auto');
+    if (state.qrMode === 'auto') {
+      let visible = true;
+      qrTimer = setInterval(() => {
+        visible = !visible;
+        qrDock.classList.toggle('hidden-auto', !visible);
+      }, 15000);
+    }
+  }
+
+  // --- Mascot Loader + Smart Auto Chroma-Key + Spill Suppression ---
+  let loadedMascotImg = null;
+  function loadMascot(src) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      loadedMascotImg = img;
+      mascotPlaceholder.classList.remove('visible');
+      mascotCanvas.style.display = 'block';
+      processMascot();
+    };
+    img.onerror = () => {
+      loadedMascotImg = null;
+      mascotCanvas.style.display = 'none';
+      mascotPlaceholder.classList.add('visible');
+    };
+    img.src = src;
+  }
+
+  function processMascot() {
+    if (!loadedMascotImg) return;
+    const w = loadedMascotImg.naturalWidth || 512;
+    const h = loadedMascotImg.naturalHeight || 512;
+    mascotCanvas.width = w;
+    mascotCanvas.height = h;
+    const ctx = mascotCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(loadedMascotImg, 0, 0, w, h);
+
+    try {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      // Detect if PNG is ALREADY transparent (check 4 corners)
+      const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, ((h * w) - 1) * 4];
+      const alreadyTransparent = corners.every(idx => d[idx + 3] < 25);
+      if (alreadyTransparent) return;
+
+      // Check if corners are green-screen
+      const isGreen = corners.some(idx => d[idx + 1] > 140 && (d[idx + 1] - Math.max(d[idx], d[idx + 2])) > 45);
+      if (!isGreen) return;
+
+      const lowT = Math.max(10, state.chroma - 24);
+      const highT = state.chroma + 26;
+      const spillAmt = state.spill / 100;
+
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const maxRB = Math.max(r, b);
+        const gEx = g - maxRB;
+
+        if (gEx >= highT || (g > 155 && gEx > state.chroma + 8)) {
+          d[i + 3] = 0;
+        } else if (gEx > lowT) {
+          let t = (gEx - lowT) / (highT - lowT);
+          t = t * t * (3 - 2 * t);
+          d[i + 3] = Math.round((1 - t) * 255);
+        }
+
+        if (spillAmt > 0 && gEx > 8) {
+          const targetG = maxRB * 0.94 + 6;
+          d[i + 1] = Math.round(g - (g - Math.min(g, targetG)) * spillAmt);
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } catch {
+      // Cross-origin tainted canvas fallback: keep drawn image as-is
+    }
+  }
+
+  // --- Celebration Particles & Donation Toast ---
+  const fxCanvas = $('fxCanvas');
+  const fxCtx = fxCanvas.getContext('2d');
+  let particles = [];
+  let toastTimeout = null;
+
+  function triggerCelebration(amount, donorName) {
+    // Bounce Aperol
+    mascotInner.classList.remove('celebrate');
+    void mascotInner.offsetWidth;
+    mascotInner.classList.add('celebrate');
+    splashBoost = 12;
+
+    // Show toast
+    if (amount > 0) {
+      toastAmt.textContent = `+${fmtNum(amount)} ${state.currency}`;
+      toastWho.textContent = donorName || 'Дякую за донат!';
+      donateToast.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => donateToast.classList.remove('show'), 6000);
+    }
+
+    // Spawn sparkles & hearts around the glass
+    const colors = ['#ffcf40', '#ff7a00', '#ff3df0', '#4ef2ff', '#ffffff'];
+    for (let i = 0; i < 48; i++) {
+      const angle = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.3;
+      const speed = 2.4 + Math.random() * 5.2;
+      particles.push({
+        x: 300 + (Math.random() - 0.5) * 90,
+        y: 260 + (Math.random() - 0.5) * 50,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2.6,
+        size: 4 + Math.random() * 6,
+        color: colors[i % colors.length],
+        life: 1,
+        decay: 0.012 + Math.random() * 0.012,
+        shape: i % 4 === 0 ? 'heart' : 'dot'
+      });
+    }
+  }
+
+  function updateParticles() {
+    if (!particles.length) return;
+    fxCtx.clearRect(0, 0, 600, 760);
+    particles = particles.filter(p => p.life > 0);
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.11;
+      p.vx *= 0.985;
+      p.life -= p.decay;
+
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.max(0, p.life);
+      fxCtx.fillStyle = p.color;
+      fxCtx.shadowColor = p.color;
+      fxCtx.shadowBlur = 10;
+      if (p.shape === 'heart') {
+        fxCtx.font = `${Math.round(p.size * 2.2)}px sans-serif`;
+        fxCtx.fillText('❤', p.x, p.y);
+      } else {
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.size * 0.6, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+      fxCtx.restore();
+    }
+  }
+
+  // --- Streamer.bot WebSocket Client ---
+  let ws = null;
+  let reconnectTimer = null;
+
+  function setWsStatus(mode, text) {
+    wsPill.classList.remove('connected', 'error');
+    if (mode === 'connected') wsPill.classList.add('connected');
+    if (mode === 'error') wsPill.classList.add('error');
+    wsLabel.textContent = text;
+    wsStatusShort.textContent = text;
+  }
+
+  function applyBroadcast(payload) {
+    if (typeof payload.title === 'string' && payload.title.trim()) state.title = payload.title.trim();
+    if (typeof payload.target === 'number' && !isNaN(payload.target)) state.target = payload.target;
+    if (typeof payload.current === 'number' && !isNaN(payload.current)) state.current = payload.current;
+    if (typeof payload.currency === 'string' && payload.currency.trim()) state.currency = payload.currency.trim();
+    if (typeof payload.qrUrl === 'string' && payload.qrUrl.trim()) state.qrUrl = payload.qrUrl.trim();
+
+    saveState();
+    syncInputsFromState();
+    renderUI();
+
+    if (payload.isDonation && payload.donate) {
+      triggerCelebration(Number(payload.donate.amount) || 0, payload.donate.name || '');
+    }
+  }
+
+  function connectWS() {
+    clearTimeout(reconnectTimer);
+    if (ws) { try { ws.close(); } catch {} }
+
+    const url = (state.wsUrl || 'ws://127.0.0.1:8080/').trim();
+    setWsStatus('connecting', 'Підключення...');
+
+    try {
+      ws = new WebSocket(url);
+    } catch {
+      setWsStatus('error', 'Невірний WS URL');
+      return;
+    }
+
+    ws.onopen = () => {
+      setWsStatus('connected', 'Streamer.bot: підключено');
+      // 1. Subscribe to CPH.WebsocketBroadcastJson (General -> Custom)
+      ws.send(JSON.stringify({
+        request: 'Subscribe',
+        id: 'alona-aperol-sub',
+        events: { General: ['Custom'] }
+      }));
+      // 2. Request immediate initial state from Streamer.bot
+      if (state.syncAction && state.syncAction.trim()) {
+        ws.send(JSON.stringify({
+          request: 'DoAction',
+          id: 'alona-aperol-init',
+          action: { name: state.syncAction.trim() }
+        }));
+      }
     };
 
-    let cfg = { ...DEFAULT_CFG };
-    let isObsMode = false;
-    let shownAmount = cfg.currentAmount;
-    let lastQrSignature = '';
-    let apiTimer = null;
-    let githubTimer = null;
-    let qrLoopTimer = null;
-    let qrHideTimer = null;
-    let loadedAperolImg = null;
-
-    const $ = (id) => document.getElementById(id);
-
-    // Системний тост
-    let sysToastTimer = null;
-    function showSysToast(msg) {
-      const el = $('sysToast');
-      el.textContent = msg;
-      el.classList.remove('opacity-0', 'pointer-events-none');
-      el.classList.add('opacity-100');
-      clearTimeout(sysToastTimer);
-      sysToastTimer = setTimeout(() => {
-        el.classList.remove('opacity-100');
-        el.classList.add('opacity-0', 'pointer-events-none');
-      }, 2600);
-    }
-
-    function formatMoney(val) {
-      const n = Math.round(Number(val) || 0);
-      return `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${cfg.currency || '₴'}`.trim();
-    }
-
-    function saveLocal() {
+    ws.onmessage = ev => {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-      } catch (e) {
-        console.warn('localStorage quota/error:', e);
-      }
-    }
-
-    function loadInitialState() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) cfg = { ...DEFAULT_CFG, ...JSON.parse(saved) };
-      } catch (e) {
-        console.warn('Config parse error:', e);
-      }
-
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('obs') === '1') isObsMode = true;
-      if (params.has('title')) cfg.goalTitle = params.get('title');
-      if (params.has('current')) cfg.currentAmount = Math.max(0, Number(params.get('current')) || 0);
-      if (params.has('target')) cfg.targetAmount = Math.max(1, Number(params.get('target')) || 3000);
-      if (params.has('currency')) cfg.currency = params.get('currency');
-      if (params.has('qrUrl')) cfg.donatelloUrl = params.get('qrUrl');
-      if (params.has('aperol')) cfg.aperolUrl = params.get('aperol');
-      if (params.has('scale')) cfg.widgetScale = Math.min(140, Math.max(50, Number(params.get('scale')) || 100));
-
-      shownAmount = cfg.currentAmount;
-    }
-
-    function applyBackgroundMode() {
-      document.body.classList.remove('bg-transparent-obs', 'bg-studio-grid');
-      if (isObsMode || !cfg.showGrid) {
-        document.body.classList.add('bg-transparent-obs');
-      } else {
-        document.body.classList.add('bg-studio-grid');
-      }
-
-      $('btnOpenSettings').classList.toggle('hidden', isObsMode);
-      if (isObsMode) {
-        $('aperolPlaceholder').classList.add('hidden');
-      }
-    }
-
-    // =========================================================================
-    // РОЗУМНИЙ CHROMA-KEY ПРОЦЕСОР ДЛЯ APEROL.PNG
-    // =========================================================================
-    function processAperolCanvas(img) {
-      const canvas = $('aperolCanvas');
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-      const maxDim = 420;
-      const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-      const w = Math.max(1, Math.round(img.naturalWidth * ratio));
-      const h = Math.max(1, Math.round(img.naturalHeight * ratio));
-
-      canvas.width = w;
-      canvas.height = h;
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-
-      let shouldKey = cfg.chromaMode === 'on';
-
-      try {
-        const imgData = ctx.getImageData(0, 0, w, h);
-        const data = imgData.data;
-
-        if (cfg.chromaMode === 'auto') {
-          // Перевіряємо кути зображення: чи є прозорість і чи є зелений фон
-          const corners = [
-            0,
-            (w - 1) * 4,
-            ((h - 1) * w) * 4,
-            ((h - 1) * w + (w - 1)) * 4
-          ];
-          let opaqueCorners = 0;
-          let greenCorners = 0;
-          corners.forEach((idx) => {
-            const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
-            if (a > 230) {
-              opaqueCorners++;
-              if (g > 100 && g > r * 1.25 && g > b * 1.25) greenCorners++;
-            }
-          });
-          if (opaqueCorners >= 3 && greenCorners >= 2) shouldKey = true;
+        const msg = JSON.parse(ev.data);
+        let payload = msg.data;
+        if (typeof payload === 'string') {
+          try { payload = JSON.parse(payload); } catch {}
         }
-
-        if (shouldKey) {
-          const tol = Number(cfg.chromaTolerance) || 48;
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            const a = data[i + 3];
-            if (a === 0) continue;
-
-            const maxRB = Math.max(r, b);
-            const greenness = g - maxRB;
-
-            if (greenness > tol) {
-              // Повністю прозорий зелений фон
-              data[i + 3] = 0;
-            } else if (greenness > tol * 0.45) {
-              // М'яке згладжування країв хутра + придушення зеленого рефлексу (spill suppression)
-              const factor = (tol - greenness) / (tol * 0.55);
-              data[i + 3] = Math.round(a * Math.max(0, Math.min(1, factor)));
-              data[i + 1] = Math.min(g, maxRB + 6);
-            } else if (greenness > 14) {
-              // Легке придушення зеленого відтінку на пухнастих краях
-              data[i + 1] = Math.round(g - (greenness - 14) * 0.55);
-            }
-          }
-          ctx.putImageData(imgData, 0, 0);
+        if (!payload && msg.type === 'ALONA_GOAL_UPDATE') payload = msg;
+        if (payload && payload.type === 'ALONA_GOAL_UPDATE') {
+          applyBroadcast(payload);
         }
-      } catch (err) {
-        // Якщо CORS заблокував getImageData для зовнішнього URL — просто показуємо картинку як є
-      }
+      } catch {}
+    };
 
-      canvas.classList.remove('hidden');
-      $('aperolPlaceholder').classList.add('hidden');
-      applyAperolTransform();
-    }
+    ws.onerror = () => setWsStatus('error', 'Немає зв’язку (очікую SB)');
+    ws.onclose = () => {
+      setWsStatus('error', 'Перепідключення...');
+      reconnectTimer = setTimeout(connectWS, 3500);
+    };
+  }
 
-    function applyAperolTransform() {
-      const canvas = $('aperolCanvas');
-      const sc = (Number(cfg.aperolScale) || 100) / 100;
-      const ox = Number(cfg.aperolX) || 0;
-      const oy = Number(cfg.aperolY) || 0;
-      canvas.style.width = '186px';
-      canvas.style.height = 'auto';
-      canvas.style.transform = `translate(${ox}px, ${oy + 12}px) scale(${sc})`;
-    }
+  // --- Settings Drawer Binding ---
+  function syncInputsFromState() {
+    $('inWsUrl').value = state.wsUrl;
+    $('inSyncAction').value = state.syncAction;
+    $('inTitle').value = state.title;
+    $('inCurrent').value = state.current;
+    $('inTarget').value = state.target;
+    $('inCurrency').value = state.currency;
+    $('inQrUrl').value = state.qrUrl;
+    $('inQrImg').value = state.qrImg;
+    $('inQrStyle').value = state.qrStyle;
+    $('inQrMode').value = state.qrMode;
+    $('inQrBadge').checked = state.qrBadge;
+    $('inMascotSrc').value = state.mascotSrc;
+    $('inScale').value = state.scale;
+    $('inX').value = state.offsetX;
+    $('inY').value = state.offsetY;
+    $('inChroma').value = state.chroma;
+    $('inSpill').value = state.spill;
+    $('valScale').textContent = `${state.scale}%`;
+    $('valX').textContent = `${state.offsetX}px`;
+    $('valY').textContent = `${state.offsetY}px`;
+    $('valChroma').textContent = state.chroma;
+    $('valSpill').textContent = `${state.spill}%`;
+  }
 
-    function loadAperolImage() {
-      const src = (cfg.aperolUrl || '').trim();
-      if (!src) {
-        loadedAperolImg = null;
-        $('aperolCanvas').classList.add('hidden');
-        if (!isObsMode) $('aperolPlaceholder').classList.remove('hidden');
-        return;
-      }
-
-      const img = new Image();
-      if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        loadedAperolImg = img;
-        processAperolCanvas(img);
-      };
-      img.onerror = () => {
-        loadedAperolImg = null;
-        $('aperolCanvas').classList.add('hidden');
-        if (!isObsMode) $('aperolPlaceholder').classList.remove('hidden');
-      };
-      img.src = src;
-    }
-
-    // =========================================================================
-    // ГЕНЕРАЦІЯ QR-КОДУ (НЕОН ЯК НА РЕФЕРЕНСІ АБО БІЛИЙ КОНТРАСТ)
-    // =========================================================================
-    function renderQR() {
-      const dock = $('qrDock');
-      dock.classList.toggle('qr-theme-neon', cfg.qrTheme === 'neon');
-      dock.classList.toggle('qr-theme-white', cfg.qrTheme === 'white');
-      $('qrTwitchBadge').style.display = cfg.qrTwitchIcon ? 'flex' : 'none';
-
-      const sig = `${cfg.qrSource}|${cfg.donatelloUrl}|${cfg.qrCustomUrl}|${cfg.qrTheme}`;
-      if (sig === lastQrSignature) return;
-      lastQrSignature = sig;
-
-      const target = $('qrRenderTarget');
-      target.innerHTML = '';
-
-      if (cfg.qrSource === 'custom' && cfg.qrCustomUrl.trim()) {
-        const img = document.createElement('img');
-        img.src = cfg.qrCustomUrl.trim();
-        img.alt = 'QR';
-        target.appendChild(img);
-        return;
-      }
-
-      const url = (cfg.donatelloUrl || DEFAULT_CFG.donatelloUrl).trim();
-      const darkColor = cfg.qrTheme === 'neon' ? '#ffffff' : '#14082b';
-      const lightColor = cfg.qrTheme === 'neon' ? 'transparent' : '#ffffff';
-
-      if (typeof qrcode !== 'undefined') {
-        try {
-          const qr = qrcode(0, 'M');
-          qr.addData(url);
-          qr.make();
-          const count = qr.getModuleCount();
-          let rects = '';
-          for (let r = 0; r < count; r++) {
-            for (let c = 0; c < count; c++) {
-              if (qr.isDark(r, c)) {
-                rects += `<rect x="${c}" y="${r}" width="1.03" height="1.03" fill="${darkColor}" rx="0.18"/>`;
-              }
-            }
-          }
-          target.innerHTML = `<svg viewBox="0 0 ${count} ${count}" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision"><rect width="${count}" height="${count}" fill="${lightColor}"/>${rects}</svg>`;
-          return;
-        } catch (e) {
-          console.warn('QR local generation fallback:', e);
-        }
-      }
-
-      // Надійний резервний API
-      const img = document.createElement('img');
-      const fg = cfg.qrTheme === 'neon' ? 'ffffff' : '14082b';
-      const bg = cfg.qrTheme === 'neon' ? '180b38' : 'ffffff';
-      img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=${fg}&bgcolor=${bg}&data=${encodeURIComponent(url)}`;
-      img.alt = 'QR Donatello';
-      target.appendChild(img);
-    }
-
-    function setupQrTimer() {
-      clearInterval(qrLoopTimer);
-      clearTimeout(qrHideTimer);
-      const dock = $('qrDock');
-
-      if (cfg.qrVisibility === 'always') {
-        dock.classList.remove('qr-hidden');
-        return;
-      }
-
-      const everyMs = Math.max(15, Number(cfg.qrEvery) || 60) * 1000;
-      const showMs = Math.max(5, Number(cfg.qrShowFor) || 15) * 1000;
-
-      const trigger = () => {
-        dock.classList.remove('qr-hidden');
-        clearTimeout(qrHideTimer);
-        qrHideTimer = setTimeout(() => dock.classList.add('qr-hidden'), showMs);
-      };
-
-      trigger();
-      qrLoopTimer = setInterval(trigger, everyMs);
-    }
-
-    // =========================================================================
-    // ОНОВЛЕННЯ РІДИНИ, КАПСУЛ ТА ЕФЕКТІВ ДОНАТУ
-    // =========================================================================
-    function updateTitleMarquee() {
-      const viewport = $('titleViewport');
-      const track = $('titleTrack');
-      const text = (cfg.goalTitle || 'АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ').trim();
-
-      track.classList.remove('is-scrolling');
-      track.innerHTML = `<span class="text-[13px] font-extrabold uppercase tracking-wide text-white">${text}</span>`;
-
-      requestAnimationFrame(() => {
-        const innerW = viewport.clientWidth - 24;
-        const textW = track.scrollWidth;
-        if (textW > innerW + 4) {
-          track.innerHTML = `
-            <span class="text-[13px] font-extrabold uppercase tracking-wide text-white pr-8">${text}</span>
-            <span class="text-[13px] font-extrabold uppercase tracking-wide text-white pr-8">${text}</span>
-          `;
-          track.classList.add('is-scrolling');
-        }
-      });
-    }
-
-    function animateAmount(fromVal, toVal) {
-      const start = performance.now();
-      const dur = 720;
-      function step(now) {
-        const p = Math.min((now - start) / dur, 1);
-        const eased = 1 - Math.pow(1 - p, 3);
-        $('currentDisplay').textContent = formatMoney(fromVal + (toVal - fromVal) * eased);
-        if (p < 1) {
-          requestAnimationFrame(step);
-        } else {
-          shownAmount = toVal;
-          $('currentDisplay').textContent = formatMoney(toVal);
-        }
-      }
-      requestAnimationFrame(step);
-    }
-
-    let donateToastTimer = null;
-    function playDonationCelebration(delta) {
-      if (delta <= 0) return;
-
-      const motion = $('aperolMotion');
-      motion.classList.remove('celebrate');
-      void motion.offsetWidth;
-      motion.classList.add('celebrate');
-      setTimeout(() => motion.classList.remove('celebrate'), 800);
-
-      const toast = $('donateToast');
-      toast.textContent = `+${formatMoney(delta)} Дякую! 🐾`;
-      toast.classList.add('show');
-      clearTimeout(donateToastTimer);
-      donateToastTimer = setTimeout(() => toast.classList.remove('show'), 2300);
-
-      const icons = ['✨', '💖', '🐾', '🍊', '💜'];
-      const layer = $('particleLayer');
-      for (let i = 0; i < 14; i++) {
-        const sp = document.createElement('span');
-        sp.className = 'sparkle-particle';
-        sp.textContent = icons[i % icons.length];
-        sp.style.left = '50%';
-        sp.style.top = '155px';
-        const angle = (Math.random() * Math.PI * 1.6) - Math.PI * 1.3;
-        const dist = 60 + Math.random() * 95;
-        sp.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
-        sp.style.setProperty('--ty', `${Math.sin(angle) * dist - 20}px`);
-        sp.style.setProperty('--rot', `${(Math.random() * 90 - 45).toFixed(0)}deg`);
-        layer.appendChild(sp);
-        setTimeout(() => sp.remove(), 1300);
-      }
-    }
-
-    function renderWidget(delta = 0) {
-      document.documentElement.style.setProperty('--widget-scale', (Number(cfg.widgetScale) || 100) / 100);
-
-      const target = Math.max(1, Number(cfg.targetAmount) || 1);
-      const current = Math.max(0, Number(cfg.currentAmount) || 0);
-      const pct = Math.min(100, Math.max(0, (current / target) * 100));
-
-      // Чаша келиха: дно ~332px, верх рідини ~154px
-      const visualPct = pct > 0 ? Math.max(7, pct) : 0;
-      const liquidY = 332 - (visualPct / 100) * 178;
-      $('liquidGroup').style.transform = `translateY(${liquidY.toFixed(1)}px)`;
-
-      $('widgetRoot').classList.toggle('goal-reached', current >= target);
-      $('targetDisplay').textContent = formatMoney(target);
-
-      if (delta !== 0) {
-        animateAmount(shownAmount, current);
-        if (delta > 0) playDonationCelebration(delta);
-      } else {
-        shownAmount = current;
-        $('currentDisplay').textContent = formatMoney(current);
-      }
-
-      updateTitleMarquee();
-      renderQR();
-    }
-
-    // =========================================================================
-    // DONATELLO API + GITHUB CONFIG.JSON
-    // =========================================================================
-    async function pollDonatello(manual = false) {
-      if (!cfg.apiToken.trim()) {
-        $('apiStatus').textContent = 'Статус API: введіть X-Token.';
-        return;
-      }
-      $('apiStatus').textContent = 'Статус API: оновлення...';
-      try {
-        const res = await fetch('https://donatello.to/api/v1/donates?size=100', {
-          headers: { 'X-Token': cfg.apiToken.trim() }
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const items = Array.isArray(data?.content) ? data.content : (Array.isArray(data) ? data : []);
-        const sum = items.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
-        const total = Math.max(0, Math.round(sum + (Number(cfg.apiOffset) || 0)));
-        const delta = total - cfg.currentAmount;
-
-        if (total !== cfg.currentAmount) {
-          cfg.currentAmount = total;
-          $('inpCurrent').value = cfg.currentAmount;
-          saveLocal();
-          renderWidget(delta);
-        }
-        $('apiStatus').innerHTML = `<span class="text-emerald-300 font-bold">● Підключено!</span> (${new Date().toLocaleTimeString('uk-UA')})`;
-        if (manual) showSysToast('Donatello API підключено! ✅');
-      } catch (err) {
-        $('apiStatus').innerHTML = `<span class="text-amber-300 font-bold">⚠ CORS або невірний токен.</span> Для OBS на GitHub оновлюйте через <code class="text-cyan-300">config.json</code>.`;
-        if (manual) showSysToast('Помилка підключення (CORS / токен)');
-      }
-    }
-
-    function restartApiLoop() {
-      clearInterval(apiTimer);
-      if (cfg.apiEnabled && cfg.apiToken.trim()) {
-        pollDonatello(false);
-        apiTimer = setInterval(() => pollDonatello(false), Math.max(10, Number(cfg.apiInterval) || 20) * 1000);
-      } else {
-        $('apiStatus').textContent = 'Статус API: вимкнено.';
-      }
-    }
-
-    async function fetchGithubConfig() {
-      try {
-        const res = await fetch(`./config.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const remote = await res.json();
-        if (!remote || typeof remote !== 'object') return;
-        const prev = cfg.currentAmount;
-        let changed = false;
-        Object.keys(DEFAULT_CFG).forEach((k) => {
-          if (remote[k] !== undefined && remote[k] !== cfg[k]) {
-            cfg[k] = remote[k];
-            changed = true;
-          }
-        });
-        if (changed) {
-          syncForm();
-          loadAperolImage();
-          setupQrTimer();
-          renderWidget(cfg.currentAmount - prev);
-        }
-      } catch (_) {}
-    }
-
-    function restartGithubLoop() {
-      clearInterval(githubTimer);
-      if (cfg.pollGithub) {
-        fetchGithubConfig();
-        githubTimer = setInterval(fetchGithubConfig, 30000);
-      }
-    }
-
-    // Копіювання тексту (сумісно з iframe та OBS)
-    function copyText(str) {
-      const ta = document.createElement('textarea');
-      ta.value = str;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showSysToast('Посилання для OBS скопійовано! 🔗');
-      } catch (e) {
-        showSysToast('Не вдалося скопіювати');
-      }
-      document.body.removeChild(ta);
-    }
-
-    // =========================================================================
-    // СИНХРОНІЗАЦІЯ ФОРМИ ТА ПОДІЇ
-    // =========================================================================
-    function syncForm() {
-      $('inpGoalTitle').value = cfg.goalTitle;
-      $('inpCurrent').value = cfg.currentAmount;
-      $('inpTarget').value = cfg.targetAmount;
-      $('inpCurrency').value = cfg.currency;
-      $('inpDonatelloUrl').value = cfg.donatelloUrl;
-      $('inpApiEnabled').checked = Boolean(cfg.apiEnabled);
-      $('inpApiToken').value = cfg.apiToken;
-      $('inpApiInterval').value = cfg.apiInterval;
-      $('inpApiOffset').value = cfg.apiOffset;
-
-      $('inpAperolUrl').value = cfg.aperolUrl.startsWith('data:') ? '' : cfg.aperolUrl;
-      $('inpChromaMode').value = cfg.chromaMode;
-      $('inpChromaTol').value = cfg.chromaTolerance;
-      $('lblChromaTol').textContent = cfg.chromaTolerance;
-      $('inpAperolScale').value = cfg.aperolScale;
-      $('lblAperolScale').textContent = `${cfg.aperolScale}%`;
-      $('inpAperolX').value = cfg.aperolX;
-      $('lblAperolX').textContent = `${cfg.aperolX}px`;
-      $('inpAperolY').value = cfg.aperolY;
-      $('lblAperolY').textContent = `${cfg.aperolY}px`;
-
-      $('inpQrSource').value = cfg.qrSource;
-      $('inpQrCustomUrl').value = cfg.qrCustomUrl.startsWith('data:') ? '' : cfg.qrCustomUrl;
-      $('boxQrCustom').classList.toggle('hidden', cfg.qrSource !== 'custom');
-      $('inpQrTheme').value = cfg.qrTheme;
-      $('inpQrTwitchIcon').checked = Boolean(cfg.qrTwitchIcon);
-      $('inpQrVisibility').value = cfg.qrVisibility;
-      $('boxQrTimer').classList.toggle('hidden', cfg.qrVisibility !== 'timer');
-      $('inpQrEvery').value = cfg.qrEvery;
-      $('inpQrShowFor').value = cfg.qrShowFor;
-
-      $('inpWidgetScale').value = cfg.widgetScale;
-      $('lblWidgetScale').textContent = `${cfg.widgetScale}%`;
-      $('inpShowGrid').checked = Boolean(cfg.showGrid);
-      $('inpPollGithub').checked = Boolean(cfg.pollGithub);
-    }
-
-    function bindEvents() {
-      const drawer = $('settingsDrawer');
-      const openSettings = () => drawer.classList.remove('translate-x-full');
-      const closeSettings = () => drawer.classList.add('translate-x-full');
-
-      $('btnOpenSettings').addEventListener('click', openSettings);
-      $('btnCloseSettings').addEventListener('click', closeSettings);
-      $('aperolPlaceholder').addEventListener('click', () => {
-        openSettings();
-        document.querySelector('[data-tab="tab2"]').click();
-      });
-
-      // Клавіша S для відкриття налаштувань
-      window.addEventListener('keydown', (e) => {
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-        if (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'і') {
-          drawer.classList.toggle('translate-x-full');
-        }
-      });
-
-      // Перемикання вкладок
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-          document.querySelectorAll('.tab-pane').forEach((p) => p.classList.add('hidden'));
-          btn.classList.add('active');
-          $(btn.dataset.tab).classList.remove('hidden');
-        });
-      });
-
-      // Tab 1: Збір
-      $('inpGoalTitle').addEventListener('input', (e) => { cfg.goalTitle = e.target.value; saveLocal(); renderWidget(0); });
-      $('inpCurrent').addEventListener('input', (e) => {
-        const val = Math.max(0, Number(e.target.value) || 0);
-        const delta = val - cfg.currentAmount;
-        cfg.currentAmount = val;
-        saveLocal();
-        renderWidget(delta);
-      });
-      $('inpTarget').addEventListener('input', (e) => { cfg.targetAmount = Math.max(1, Number(e.target.value) || 1); saveLocal(); renderWidget(0); });
-      $('inpCurrency').addEventListener('input', (e) => { cfg.currency = e.target.value || '₴'; saveLocal(); renderWidget(0); });
-
-      $('btnTest100').addEventListener('click', () => { cfg.currentAmount += 100; $('inpCurrent').value = cfg.currentAmount; saveLocal(); renderWidget(100); });
-      $('btnTest500').addEventListener('click', () => { cfg.currentAmount += 500; $('inpCurrent').value = cfg.currentAmount; saveLocal(); renderWidget(500); });
-      $('btnTestFull').addEventListener('click', () => {
-        const delta = Math.max(100, cfg.targetAmount - cfg.currentAmount);
-        cfg.currentAmount = cfg.targetAmount;
-        $('inpCurrent').value = cfg.currentAmount;
-        saveLocal();
-        renderWidget(delta);
-      });
-      $('btnTestReset').addEventListener('click', () => { cfg.currentAmount = 0; $('inpCurrent').value = 0; saveLocal(); renderWidget(0); });
-
-      $('inpDonatelloUrl').addEventListener('input', (e) => { cfg.donatelloUrl = e.target.value; saveLocal(); renderQR(); });
-      $('inpApiEnabled').addEventListener('change', (e) => { cfg.apiEnabled = e.target.checked; saveLocal(); restartApiLoop(); });
-      $('inpApiToken').addEventListener('change', (e) => { cfg.apiToken = e.target.value; saveLocal(); restartApiLoop(); });
-      $('inpApiInterval').addEventListener('change', (e) => { cfg.apiInterval = Math.max(10, Number(e.target.value) || 20); saveLocal(); restartApiLoop(); });
-      $('inpApiOffset').addEventListener('change', (e) => { cfg.apiOffset = Number(e.target.value) || 0; saveLocal(); if (cfg.apiEnabled) pollDonatello(false); });
-      $('btnCheckApi').addEventListener('click', () => pollDonatello(true));
-
-      // Tab 2: Апероль і QR
-      $('inpAperolUrl').addEventListener('change', (e) => { cfg.aperolUrl = e.target.value.trim(); saveLocal(); loadAperolImage(); });
-      $('inpAperolFile').addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          cfg.aperolUrl = reader.result;
-          saveLocal();
-          loadAperolImage();
-          showSysToast('Фото Апероля завантажено! 🐾');
-        };
-        reader.readAsDataURL(file);
-      });
-
-      $('inpChromaMode').addEventListener('change', (e) => {
-        cfg.chromaMode = e.target.value;
-        saveLocal();
-        if (loadedAperolImg) processAperolCanvas(loadedAperolImg);
-      });
-      $('inpChromaTol').addEventListener('input', (e) => {
-        cfg.chromaTolerance = Number(e.target.value);
-        $('lblChromaTol').textContent = cfg.chromaTolerance;
-        saveLocal();
-        if (loadedAperolImg) processAperolCanvas(loadedAperolImg);
-      });
-      $('inpAperolScale').addEventListener('input', (e) => { cfg.aperolScale = Number(e.target.value); $('lblAperolScale').textContent = `${cfg.aperolScale}%`; saveLocal(); applyAperolTransform(); });
-      $('inpAperolX').addEventListener('input', (e) => { cfg.aperolX = Number(e.target.value); $('lblAperolX').textContent = `${cfg.aperolX}px`; saveLocal(); applyAperolTransform(); });
-      $('inpAperolY').addEventListener('input', (e) => { cfg.aperolY = Number(e.target.value); $('lblAperolY').textContent = `${cfg.aperolY}px`; saveLocal(); applyAperolTransform(); });
-
-      $('inpQrSource').addEventListener('change', (e) => { cfg.qrSource = e.target.value; $('boxQrCustom').classList.toggle('hidden', cfg.qrSource !== 'custom'); saveLocal(); renderQR(); });
-      $('inpQrCustomUrl').addEventListener('input', (e) => { cfg.qrCustomUrl = e.target.value; saveLocal(); renderQR(); });
-      $('inpQrFile').addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => { cfg.qrSource = 'custom'; cfg.qrCustomUrl = reader.result; syncForm(); saveLocal(); renderQR(); showSysToast('QR-картинку оновлено!'); };
-        reader.readAsDataURL(file);
-      });
-      $('inpQrTheme').addEventListener('change', (e) => { cfg.qrTheme = e.target.value; saveLocal(); renderQR(); });
-      $('inpQrTwitchIcon').addEventListener('change', (e) => { cfg.qrTwitchIcon = e.target.checked; saveLocal(); renderQR(); });
-      $('inpQrVisibility').addEventListener('change', (e) => { cfg.qrVisibility = e.target.value; $('boxQrTimer').classList.toggle('hidden', cfg.qrVisibility !== 'timer'); saveLocal(); setupQrTimer(); });
-      $('inpQrEvery').addEventListener('change', (e) => { cfg.qrEvery = Math.max(15, Number(e.target.value) || 60); saveLocal(); setupQrTimer(); });
-      $('inpQrShowFor').addEventListener('change', (e) => { cfg.qrShowFor = Math.max(5, Number(e.target.value) || 15); saveLocal(); setupQrTimer(); });
-
-      // Tab 3: GitHub + OBS
-      $('inpWidgetScale').addEventListener('input', (e) => { cfg.widgetScale = Number(e.target.value); $('lblWidgetScale').textContent = `${cfg.widgetScale}%`; saveLocal(); renderWidget(0); });
-      $('inpShowGrid').addEventListener('change', (e) => { cfg.showGrid = e.target.checked; saveLocal(); applyBackgroundMode(); });
-      $('inpPollGithub').addEventListener('change', (e) => { cfg.pollGithub = e.target.checked; saveLocal(); restartGithubLoop(); });
-
-      $('btnDownloadConfig').addEventListener('click', () => {
-        const exportObj = { ...cfg };
-        delete exportObj.apiToken;
-        if (exportObj.aperolUrl.startsWith('data:')) exportObj.aperolUrl = './aperol.png';
-        if (exportObj.qrCustomUrl.startsWith('data:')) exportObj.qrCustomUrl = './qr.png';
-        const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'config.json';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showSysToast('config.json завантажено! 📥');
-      });
-
-      $('btnCopyObsUrl').addEventListener('click', () => {
-        const base = window.location.href.split('?')[0];
-        const p = new URLSearchParams();
-        p.set('obs', '1');
-        p.set('title', cfg.goalTitle);
-        p.set('current', cfg.currentAmount);
-        p.set('target', cfg.targetAmount);
-        p.set('currency', cfg.currency);
-        p.set('qrUrl', cfg.donatelloUrl);
-        p.set('scale', cfg.widgetScale);
-        if (cfg.aperolUrl && !cfg.aperolUrl.startsWith('data:')) p.set('aperol', cfg.aperolUrl);
-        copyText(`${base}?${p.toString()}`);
-      });
-
-      $('btnFactoryReset').addEventListener('click', () => {
-        cfg = { ...DEFAULT_CFG };
-        lastQrSignature = '';
-        saveLocal();
-        syncForm();
-        applyBackgroundMode();
-        loadAperolImage();
-        setupQrTimer();
-        renderWidget(0);
-        restartApiLoop();
-        restartGithubLoop();
-        showSysToast('Налаштування скинуто 🔄');
-      });
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      loadInitialState();
-      applyBackgroundMode();
-      syncForm();
-      loadAperolImage();
-      setupQrTimer();
-      renderWidget(0);
-      bindEvents();
-      restartApiLoop();
-      restartGithubLoop();
+  const bind = (id, key, cast = v => v, onAfter = null) => {
+    const el = $(id);
+    const evt = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
+    el.addEventListener(evt, () => {
+      state[key] = el.type === 'checkbox' ? el.checked : cast(el.value);
+      saveState();
+      syncInputsFromState();
+      renderUI();
+      if (onAfter) onAfter();
     });
-  </script>
+  };
+
+  bind('inWsUrl', 'wsUrl');
+  bind('inSyncAction', 'syncAction');
+  bind('inTitle', 'title');
+  bind('inCurrent', 'current', Number);
+  bind('inTarget', 'target', Number);
+  bind('inCurrency', 'currency');
+  bind('inQrUrl', 'qrUrl');
+  bind('inQrImg', 'qrImg');
+  bind('inQrStyle', 'qrStyle');
+  bind('inQrMode', 'qrMode');
+  bind('inQrBadge', 'qrBadge');
+  bind('inScale', 'scale', Number);
+  bind('inX', 'offsetX', Number);
+  bind('inY', 'offsetY', Number);
+  bind('inChroma', 'chroma', Number, processMascot);
+  bind('inSpill', 'spill', Number, processMascot);
+  $('inMascotSrc').addEventListener('change', e => {
+    state.mascotSrc = e.target.value.trim() || './aperol.png';
+    saveState();
+    loadMascot(state.mascotSrc);
+  });
+
+  $('btnPickMascot').addEventListener('click', () => $('inMascotFile').click());
+  mascotPlaceholder.addEventListener('click', () => $('inMascotFile').click());
+  $('inMascotFile').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => loadMascot(ev.target.result);
+    reader.readAsDataURL(f);
+  });
+
+  $('btnOpenSettings').addEventListener('click', () => drawer.classList.add('open'));
+  $('btnClose').addEventListener('click', () => drawer.classList.remove('open'));
+  window.addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 's' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+      drawer.classList.toggle('open');
+    }
+  });
+
+  $('btnWsReconnect').addEventListener('click', connectWS);
+  $('btnTestDonate').addEventListener('click', () => {
+    state.current = (Number(state.current) || 0) + 100;
+    saveState();
+    syncInputsFromState();
+    renderUI();
+    triggerCelebration(100, 'Тестовий Апероль');
+  });
+
+  $('btnCopyObs').addEventListener('click', () => {
+    const base = window.location.href.split('?')[0];
+    const obsUrl = `${base}?obs=1`;
+    navigator.clipboard?.writeText(obsUrl);
+    $('btnCopyObs').textContent = '✅ Скопійовано!';
+    setTimeout(() => ($('btnCopyObs').textContent = '📋 Скопіювати URL (?obs=1)'), 1800);
+  });
+
+  $('btnReset').addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    state = { ...DEFAULTS };
+    syncInputsFromState();
+    loadMascot(state.mascotSrc);
+    renderUI();
+  });
+
+  // Boot
+  syncInputsFromState();
+  currentLevelY = calcLiquidY(state.current, state.target);
+  loadMascot(state.mascotSrc);
+  renderUI();
+  connectWS();
+  requestAnimationFrame(animateLoop);
+})();
+</script>
 </body>
 </html>
