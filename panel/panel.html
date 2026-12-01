@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пульт зграї</title>
+<style>
+:root{--bg:#120719;--card:#1d0f2b;--line:#3a2158;--tx:#f3eaff;--mut:#a48fc4;--vio:#b98bff;--pink:#ff8ee0;--ora:#ff8a4c;--ok:#5be3a4;--bad:#ff5d7a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--tx);font:16px/1.4 Onest,"Segoe UI",system-ui,sans-serif;background:radial-gradient(900px 500px at 85% -10%,#3b1670 0,transparent 60%),var(--bg)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 20px;background:#120719ee;border-bottom:1px solid var(--line)}
+h1{flex:1;margin:0;font-size:22px;font-weight:800}
+h2{margin:0 0 10px;font-size:17px;font-weight:700;color:var(--pink)}
+main{max-width:980px;margin:0 auto;padding:18px 20px 80px}
+section{margin-bottom:26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+button,input,textarea{font:inherit;color:inherit}
+.pill,.tool{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;cursor:pointer}
+.pill::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--mut)}
+.pill.on::before{background:var(--ok)}.pill.off::before{background:var(--bad)}.pill.auth::before{background:var(--ora)}
+.tool.act{border-color:var(--vio);background:#34185a}
+.b{position:relative;display:flex;flex-direction:column;gap:6px}
+.b>button:first-child{min-height:68px;padding:10px 12px;border-radius:14px;border:1px solid var(--vio);background:linear-gradient(160deg,#2d1650,#1d0f2b);font-weight:600;font-size:17px;cursor:pointer;transition:transform .08s,border-color .2s,background .2s}
+.b>button:first-child:hover{background:linear-gradient(160deg,#3b1d6a,#26123c)}
+.b>button:first-child:active{transform:scale(.97)}
+.b.empty>button:first-child{border-style:dashed;color:var(--mut)}
+.b.miss>button:first-child{border-color:var(--ora)}
+.b.ok>button:first-child{border-color:var(--ok);background:#12382c}
+.b.bad>button:first-child{border-color:var(--bad);background:#40121e}
+.b input[type=number],.b input.f{width:100%;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:#120719}
+.x{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:1px solid var(--bad);background:#2a0d17;cursor:pointer;line-height:1}
+.add{min-height:68px;border-radius:14px;border:1px dashed var(--line);background:transparent;color:var(--mut);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+dialog{width:min(440px,92vw);padding:20px;border:1px solid var(--vio);border-radius:16px;background:var(--card);color:var(--tx)}
+dialog::backdrop{background:#000a}
+dialog label{display:block;margin:12px 0 4px;color:var(--mut);font-size:14px}
+dialog input[type=text],dialog input[type=password],dialog textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#120719}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.row button{padding:9px 18px;border-radius:10px;border:1px solid var(--line);background:#120719;cursor:pointer}
+.row .go{border-color:var(--vio);background:#34185a}
+.hint{color:var(--mut);font-size:14px;margin:0 0 18px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:#2a1448;border:1px solid var(--vio);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}#toast.err{border-color:var(--bad)}
+.b.drag,section.drag{opacity:.4}
+.b.over>button:first-child,.add.over{border-color:var(--pink);background:#3b1d6a}
+h2.hd{cursor:grab}h2.hd::before{content:"⠿ ";color:var(--mut)}
+section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px}
+.b.wide{grid-column:span 2}
+@media (max-width:420px){.b.wide{grid-column:auto}}
+.wrap{display:flex;align-items:flex-start}
+.wrap main{flex:1;min-width:0}
+#side{position:sticky;top:58px;width:380px;flex:none;height:calc(100vh - 58px);display:flex;flex-direction:column;border-left:1px solid var(--line);background:#0d0513}
+#side[hidden]{display:none}
+.tabs{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tabs .tool{padding:5px 12px}.tabs a{margin-left:auto;color:var(--mut);font-size:14px}
+#side iframe{flex:1;width:100%;border:0;background:#0e0e10}
+#msg{padding:18px;color:var(--mut);font-size:15px}
+#msg[hidden]{display:none}
+.pane{display:flex;flex-direction:column;min-height:60px;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--line);color:var(--pink);font-weight:700;font-size:15px}
+.ph a{color:var(--mut);font-size:13px;font-weight:400}
+.pb{flex:1;display:flex;min-height:0}
+.note{padding:18px;color:var(--mut);font-size:15px}.note[hidden],#side iframe[hidden]{display:none}
+.split{height:8px;flex:none;cursor:row-resize;background:var(--line)}
+@media (max-width:900px){.wrap{flex-direction:column}#side{position:static;width:100%;height:70vh;border-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Пульт зграї</h1>
+  <button class="pill off" id="pill">Немає зв’язку</button>
+  <button class="tool act" id="tgl">Чат і статистика</button>
+  <button class="tool" id="edit">Редагувати</button>
+  <button class="tool" id="cfg">Підключення</button>
+</header>
+<div class="wrap">
+<main>
+  <p class="hint" id="hint"></p>
+  <div id="groups"></div>
+</main>
+<aside id="side">
+  <div class="pane" id="pChat"><div class="ph"><span>Чат</span><a id="oChat" target="_blank" rel="noopener">окремо ↗</a></div><div class="pb"><div class="note" id="nChat" hidden></div><iframe id="fChat" title="Чат Twitch"></iframe></div></div>
+  <div class="split" id="split" title="Тягни, щоб змінити висоту"></div>
+  <div class="pane" id="pDock"><div class="ph"><span>Статистика</span><a id="oDock" target="_blank" rel="noopener">окремо ↗</a></div><div class="pb"><div class="note" id="nDock" hidden></div><iframe id="fDock" title="Док-панель"></iframe></div></div>
+</aside>
+</div>
+
+<dialog id="dBtn"><form method="dialog" id="fBtn">
+  <label>Група</label><input type="text" id="bG" list="gl"><datalist id="gl"></datalist>
+  <label>Напис на кнопці</label><input type="text" id="bL">
+  <label>Екшен у Streamer.bot (обери зі списку)</label><input type="text" id="bA" list="al"><datalist id="al"></datalist>
+  <label>Аргументи, JSON (необов’язково), напр. {"command":"!гра","rawInput":"арк"}</label><textarea id="bP" rows="2"></textarea>
+  <label>Поля для введення (необов’язково): кожне з нового рядка, формат «підказка» або «підказка|префікс»; зірочка на початку робить поле обов’язковим</label><textarea id="bF" rows="3"></textarea>
+  <label><input type="checkbox" id="bN"> Поле для числа (значення піде як input0, наприклад хвилини)</label>
+  <div class="row"><button value="x" type="button" id="bC">Скасувати</button><button class="go" value="ok">Зберегти</button></div>
+</form></dialog>
+
+<dialog id="dCfg"><form method="dialog" id="fCfg">
+  <label>Адреса Streamer.bot</label><input type="text" id="cH">
+  <label>Порт</label><input type="text" id="cP">
+  <label>Пароль (якщо в Streamer.bot увімкнено автентифікацію)</label><input type="password" id="cW">
+  <label>Канал Twitch для чату</label><input type="text" id="cCh">
+  <label>Посилання на док-панель (повністю, разом із ключем)</label><input type="text" id="cD">
+  <label>Налаштування кнопок</label>
+  <div class="row" style="justify-content:flex-start;margin-top:4px"><button type="button" id="exp">Експорт у файл</button><button type="button" id="impb">Імпорт з файлу</button><input type="file" id="imp" accept=".json" hidden></div>
+  <div class="row"><button value="x" type="button" id="cC">Скасувати</button><button class="go" value="ok">Зберегти</button></div>
+</form></dialog>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), KEY='sbpanel.v1';
+const B=(g,l,a,p,n,f)=>({g,l,a:a||'',p:p||'',n:!!n,f:f||''});
+const NEW=[B('Фільм','Оновити фільм','','',false,'*Назва (Original, Рік)\n*Посилання'),
+ B('Стрім','Тема і категорія','','',false,'Тема стріму|тема\nКатегорія|категорія')];
+const DEF={host:'127.0.0.1',port:'8080',pw:'',ch:'alonadomik',dock:'',open:true,split:.6,btns:[
+ B('Лічильник смертей','+1','','{"command":"!смерть"}'),B('Лічильник смертей','−1','','{"command":"!мінус"}'),
+ B('Лічильник смертей','Скинути','','{"command":"!скинути"}'),
+ B('Лічильник смертей','ARC Raiders','','{"command":"!гра","rawInput":"арк"}'),
+ B('Лічильник смертей','Fortnite','','{"command":"!гра","rawInput":"фортнайт"}'),
+ B('Лічильник смертей','Показати / сховати','','{"command":"!лічильник"}'),
+ B('Таймер','5 хв','','{"input0":"5","rawInput":"5"}'),B('Таймер','10 хв','','{"input0":"10","rawInput":"10"}'),
+ B('Таймер','15 хв','','{"input0":"15","rawInput":"15"}'),B('Таймер','Свій час','','',true),
+ B('Соцмережі','Telegram'),B('Соцмережі','Discord'),B('Соцмережі','Instagram + TikTok'),...NEW]};
+let S=load(),ws,actions=[],edit=false,state='off',pending={},rid=0,cur=-1,drag=null;
+
+function load(){let r={};try{r=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+  const s=Object.assign({},DEF,r);
+  if(r.btns&&!r.v)s.btns=r.btns.concat(NEW.map(x=>({...x})));
+  s.v=2;return s}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Не вдалося зберегти налаштування',1)}}
+function toast(t,err){const e=$('#toast');e.textContent=t;e.className='show'+(err?' err':'');clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',2600)}
+const LBL={on:'Підключено',off:'Немає зв’язку',auth:'Потрібен пароль',wait:'Підключення…'};
+function setState(s){state=s;const p=$('#pill');p.className='pill '+(s==='wait'?'':s);p.textContent=LBL[s];render()}
+async function sha(t){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return btoa(String.fromCharCode(...new Uint8Array(h)))}
+function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
+
+function connect(){
+  clearTimeout(connect.t);if(ws){ws.onclose=null;try{ws.close()}catch(e){}}
+  setState('wait');
+  try{ws=new WebSocket('ws://'+S.host+':'+S.port+'/')}catch(e){setState('off');connect.t=setTimeout(connect,3000);return}
+  ws.onmessage=async ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
+    if(m.request==='Hello'){
+      if(m.authentication){
+        if(!S.pw||!(window.crypto&&crypto.subtle)){setState('auth');return}
+        const secret=await sha(S.pw+m.authentication.salt);
+        send({request:'Authenticate',authentication:await sha(secret+m.authentication.challenge),id:'auth'});
+      }else ready();
+      return}
+    if(m.id==='auth'){m.status==='ok'?ready():setState('auth');return}
+    if(m.id==='acts'){actions=(m.actions||[]).map(a=>a.name).sort((a,b)=>a.localeCompare(b,'uk'));render();return}
+    if(pending[m.id]){const f=pending[m.id];delete pending[m.id];f(m)}
+  };
+  ws.onclose=()=>{setState('off');connect.t=setTimeout(connect,3000)};
+}
+function ready(){setState('on');send({request:'GetActions',id:'acts'})}
+
+function fields(b){return(b.f||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const q=l[0]==='*';if(q)l=l.slice(1);const[p,r]=l.split('|');return{req:q,ph:p.trim(),pre:(r||'').trim()}})}
+function run(b,w){
+  if(!b.a){openBtn(b,S.btns.indexOf(b));return}
+  if(state!=='on'){toast('Немає зв’язку зі Streamer.bot',1);return}
+  const args={user:'AlonaDomik',userName:'alonadomik',isBroadcaster:true,isModerator:true};
+  try{Object.assign(args,JSON.parse(b.p||'{}'))}catch(e){toast('Помилка в аргументах кнопки',1);return}
+  if(b.n){const v=w.querySelector('input').value.trim();if(!v){toast('Введи число',1);return}args.input0=v;args.rawInput=v}
+  const F=fields(b);
+  if(F.length){const vs=[...w.querySelectorAll('input.f')].map(x=>x.value.trim()),k=F.findIndex((f,j)=>f.req&&!vs[j]);
+    if(k>=0){toast('Заповни: '+F[k].ph,1);return}
+    const parts=F.map((f,j)=>vs[j]?(f.pre?f.pre+' ':'')+vs[j]:'').filter(Boolean);
+    if(!parts.length){toast('Заповни хоча б одне поле',1);return}
+    args.rawInput=parts.join(' | ')}
+  const id='r'+(++rid);
+  pending[id]=m=>{const ok=m.status==='ok';if(ok)w.querySelectorAll('input.f').forEach(x=>x.value='');w.classList.add(ok?'ok':'bad');setTimeout(()=>w.classList.remove('ok','bad'),700);if(!ok)toast(m.error||'Streamer.bot повернув помилку',1)};
+  send({request:'DoAction',action:{name:b.a},args,id});
+}
+
+function render(){
+  const box=$('#groups');box.innerHTML='';
+  $('#hint').textContent=edit?'Режим редагування: натисни кнопку, щоб змінити її, ✕ видаляє. Тягни кнопку мишею, щоб змінити порядок або перенести в іншу групу; тягни назву групи, щоб перемістити всю групу.':(actions.length?'':'Кнопки з пунктирною рамкою ще без екшена: натисни таку кнопку й обери екшен.');
+  [...new Set(S.btns.map(b=>b.g))].forEach(g=>{
+    const sec=document.createElement('section'),h=document.createElement('h2'),grid=document.createElement('div');
+    h.textContent=g;grid.className='grid';
+    S.btns.forEach((b,i)=>{if(b.g!==g)return;grid.append(mk(b,i))});
+    if(edit){const a=document.createElement('button');a.className='add';a.textContent='+ кнопка';a.onclick=()=>openBtn(B(g,''),-1);grid.append(a);
+      h.className='hd';h.draggable=true;
+      h.ondragstart=e=>{drag={t:'g',g};e.dataTransfer.setData('text/plain','g');sec.classList.add('drag')};
+      h.ondragend=()=>{drag=null;render()};
+      sec.ondragover=e=>{if(drag&&drag.t==='g'&&drag.g!==g){e.preventDefault();sec.classList.add('over')}};
+      sec.ondragleave=e=>{if(!sec.contains(e.relatedTarget))sec.classList.remove('over')};
+      sec.ondrop=e=>{if(drag&&drag.t==='g'){e.preventDefault();moveGroup(drag.g,g)}};
+      grid.ondragover=e=>{if(drag&&drag.t==='b')e.preventDefault()};
+      grid.ondrop=e=>{if(drag&&drag.t==='b'){e.preventDefault();moveBtn(drag.b,null,g)}}}
+    sec.append(h,grid);box.append(sec)});
+  if(edit){const a=document.createElement('button');a.className='add';a.style.width='100%';a.textContent='+ нова група';a.onclick=()=>openBtn(B('',''),-1);
+    a.ondragover=e=>{if(drag&&drag.t==='g')e.preventDefault()};
+    a.ondrop=e=>{if(drag&&drag.t==='g'){e.preventDefault();moveGroup(drag.g,null)}};box.append(a)}
+  $('#gl').innerHTML=[...new Set(S.btns.map(b=>b.g))].map(g=>'<option value="'+g.replace(/"/g,'&quot;')+'">').join('');
+  $('#al').innerHTML=actions.map(a=>'<option value="'+a.replace(/"/g,'&quot;')+'">').join('');
+}
+function mk(b,i){
+  const w=document.createElement('div'),bt=document.createElement('button');
+  w.className='b'+(b.a?'':' empty')+(b.a&&actions.length&&!actions.includes(b.a)?' miss':'');
+  if(w.classList.contains('miss'))w.title='Такого екшена немає у Streamer.bot: перевір назву';
+  bt.textContent=b.l||'Без назви';bt.onclick=()=>edit?openBtn(b,i):run(b,w);w.append(bt);
+  if(b.n){const n=document.createElement('input');n.type='number';n.min='1';n.placeholder='хвилини';w.append(n)}
+  const F=fields(b);
+  F.forEach(f=>{const t=document.createElement('input');t.type='text';t.className='f';t.placeholder=f.ph;t.onkeydown=e=>{if(e.key==='Enter'&&!edit)run(b,w)};w.append(t)});
+  if(F.length)w.classList.add('wide');
+  if(edit){const x=document.createElement('button');x.className='x';x.textContent='✕';x.title='Видалити';x.onclick=()=>{S.btns.splice(i,1);save();render()};w.append(x);
+    w.draggable=true;
+    w.ondragstart=e=>{drag={t:'b',b};e.dataTransfer.setData('text/plain','b');w.classList.add('drag')};
+    w.ondragend=()=>{drag=null;render()};
+    w.ondragover=e=>{if(drag&&drag.t==='b'&&drag.b!==b){e.preventDefault();w.classList.add('over')}};
+    w.ondragleave=e=>{if(!w.contains(e.relatedTarget))w.classList.remove('over')};
+    w.ondrop=e=>{if(drag&&drag.t==='b'){e.preventDefault();e.stopPropagation();moveBtn(drag.b,b)}}}
+  return w}
+
+function moveBtn(b,tb,g){drag=null;if(b===tb)return;
+  const after=tb&&b.g===tb.g&&S.btns.indexOf(b)<S.btns.indexOf(tb);
+  S.btns.splice(S.btns.indexOf(b),1);
+  if(tb){b.g=tb.g;S.btns.splice(S.btns.indexOf(tb)+(after?1:0),0,b)}
+  else{b.g=g;let l=-1;S.btns.forEach((x,i)=>{if(x.g===g)l=i});S.btns.splice(l+1,0,b)}
+  save();render()}
+function moveGroup(g,t){drag=null;if(g===t)return;
+  const n=[...new Set(S.btns.map(b=>b.g))],f=n.indexOf(g),o=t===null?-1:n.indexOf(t);
+  n.splice(f,1);n.splice(t===null?n.length:n.indexOf(t)+(f<o?1:0),0,g);
+  S.btns=n.flatMap(x=>S.btns.filter(b=>b.g===x));save();render()}
+function openBtn(b,i){cur=i;$('#bG').value=b.g;$('#bL').value=b.l;$('#bA').value=b.a;$('#bP').value=b.p;$('#bN').checked=b.n;$('#bF').value=b.f||'';$('#dBtn').showModal()}
+$('#bC').onclick=()=>$('#dBtn').close();
+$('#fBtn').onsubmit=e=>{if(e.submitter&&e.submitter.value!=='ok')return;
+  const p=$('#bP').value.trim();if(p){try{JSON.parse(p)}catch(x){e.preventDefault();toast('Аргументи мають бути у форматі JSON',1);return}}
+  const b=B($('#bG').value.trim()||'Кнопки',$('#bL').value.trim(),$('#bA').value.trim(),p,$('#bN').checked,$('#bF').value);
+  cur<0?S.btns.push(b):S.btns[cur]=b;save();render()};
+$('#edit').onclick=()=>{edit=!edit;$('#edit').classList.toggle('act',edit);$('#edit').textContent=edit?'Готово':'Редагувати';render()};
+$('#cfg').onclick=$('#pill').onclick=()=>{$('#cH').value=S.host;$('#cP').value=S.port;$('#cW').value=S.pw;$('#cCh').value=S.ch;$('#cD').value=S.dock;$('#dCfg').showModal()};
+$('#cC').onclick=()=>$('#dCfg').close();
+$('#fCfg').onsubmit=e=>{if(e.submitter&&e.submitter.value!=='ok')return;S.host=$('#cH').value.trim()||'127.0.0.1';S.port=$('#cP').value.trim()||'8080';S.pw=$('#cW').value;S.ch=$('#cCh').value.trim()||'alonadomik';S.dock=$('#cD').value.trim();save();connect();side()};
+function frame(k,u,note,out){const f=$('#f'+k),n=$('#n'+k);if(u&&f.dataset.u!==u){f.src=u;f.dataset.u=u}f.hidden=!u;n.textContent=note;n.hidden=!note;$('#o'+k).href=out}
+function side(){
+  $('#side').hidden=!S.open;$('#tgl').classList.toggle('act',S.open);if(!S.open)return;
+  const host=location.hostname,ch=encodeURIComponent(S.ch),ok=/^https:\/\//.test(S.dock);
+  frame('Chat',host?'https://www.twitch.tv/embed/'+ch+'/chat?darkpopout&parent='+host:'',host?'':'Twitch показує чат лише на справжній адресі, а не з файлу на диску: відкрий пульт зі свого сайту на GitHub.','https://www.twitch.tv/popout/'+ch+'/chat?popout=');
+  frame('Dock',ok?S.dock:'',ok?'':'Встав посилання на док-панель: Підключення → Посилання на док-панель.',ok?S.dock:'#');
+  $('#pChat').style.flex=S.split+' 1 0px';$('#pDock').style.flex=(1-S.split)+' 1 0px';
+}
+$('#tgl').onclick=()=>{S.open=!S.open;save();side()};
+const sp=$('#split');
+sp.onpointerdown=e=>{sp.setPointerCapture(e.pointerId);sp.dataset.d=1};
+sp.onpointermove=e=>{if(!sp.dataset.d)return;const r=$('#side').getBoundingClientRect();S.split=Math.min(.85,Math.max(.15,(e.clientY-r.top)/r.height));side()};
+sp.onpointerup=()=>{delete sp.dataset.d;save()};
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='panel-settings.json';a.click()};
+$('#impb').onclick=()=>$('#imp').click();
+$('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{S=Object.assign({},DEF,JSON.parse(t));save();render();side();connect();$('#dCfg').close();toast('Налаштування імпортовано')}catch(x){toast('Файл не схожий на налаштування',1)}});e.target.value=''};
+render();connect();side();
+</script>
+</body>
+</html>
