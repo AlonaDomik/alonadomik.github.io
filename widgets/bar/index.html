@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AlonaDomik — Горизонтальний бар Аперолю + QR-док</title>
+<title>AlonaDomik — Бар Аперолю з QR-планшетом</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
@@ -13,9 +13,6 @@
     --neon-cyan: #4ef2ff;
     --neon-pink: #ff3df0;
     --neon-purple: #9b4dff;
-    --aperol-gold: #ffd447;
-    --aperol-orange: #ff7a00;
-    --aperol-deep: #f03800;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -32,7 +29,7 @@
 
   body.preview-mode {
     background:
-      radial-gradient(circle at 46% 52%, rgba(112, 42, 198, 0.34), rgba(11, 6, 28, 0.98) 72%),
+      radial-gradient(circle at 50% 50%, rgba(112, 42, 198, 0.34), rgba(11, 6, 28, 0.98) 74%),
       linear-gradient(rgba(148, 86, 255, 0.09) 1px, transparent 1px),
       linear-gradient(90deg, rgba(148, 86, 255, 0.09) 1px, transparent 1px);
     background-size: 100% 100%, 40px 40px, 40px 40px;
@@ -47,39 +44,350 @@
     justify-content: center;
   }
 
+  /* Нативний розмір макета 1536 x 1024 — масштабується під будь-який розмір Browser Source в OBS */
   .widget-stage {
+    flex-shrink: 0;
     position: relative;
-    width: 1160px;
-    height: 440px;
+    width: 1536px;
+    height: 1024px;
     transform-origin: center center;
   }
 
+  .widget-body {
+    position: relative;
+    width: 1536px;
+    height: 1024px;
+    transform-origin: center bottom;
+  }
+  .widget-body.celebrate {
+    animation: widgetPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+  }
+  @keyframes widgetPop {
+    0%, 100% { transform: scale(1) translateY(0); }
+    40% { transform: scale(1.022) translateY(-10px); }
+    75% { transform: scale(1.008) translateY(-3px); }
+  }
+
+  /* ==============================================================
+     ШАР 1 (z-index: 10): ЖИВИЙ QR-КОД ТА ЖИВИЙ ПРОГРЕС-БАР ПІД АРТОМ
+     ============================================================== */
+  .qr-underlay {
+    position: absolute;
+    left: 1068.7px;
+    top: 560.3px;
+    width: 290px;
+    height: 270px;
+    transform: translate(-50%, -50%) rotate(-4.47deg);
+    z-index: 10;
+    border-radius: 22px;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .qr-underlay.neon-style {
+    background: linear-gradient(145deg, #2b0f63, #17073b);
+  }
+
+  #qrCanvas, #qrCustomImg {
+    width: 232px;
+    height: 232px;
+    display: block;
+    object-fit: contain;
+    transform: translateY(-2px);
+  }
+  #qrCustomImg { display: none; }
+
+  .qr-twitch-badge {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    background: #ffffff;
+    border: 3px solid #7c3aed;
+    box-shadow: 0 0 12px rgba(124, 58, 237, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transform: translateY(-2px);
+    pointer-events: none;
+  }
+  .qr-underlay.neon-style .qr-twitch-badge {
+    background: #230c4d;
+    border-color: #c084fc;
+  }
+
+  /* Внутрішня доріжка прогрес-бару, повністю схована за прорізом bar_art.png */
+  .bar-underlay {
+    position: absolute;
+    left: 180px;
+    top: 770px;
+    width: 1182px;
+    height: 118px;
+    z-index: 10;
+    background: linear-gradient(180deg, #1b0564 0%, #090354 34%, #06024e 64%, #200580 100%);
+    box-shadow: inset 0 8px 22px rgba(0, 0, 0, 0.7);
+    overflow: hidden;
+  }
+
+  /* Корисний діапазон 0%..100% точно між лівим і правим медальйонами */
+  .bar-fill-range {
+    position: absolute;
+    left: 28px;
+    right: 26px;
+    top: 4px;
+    bottom: 4px;
+  }
+
+  .bar-fill {
+    position: relative;
+    height: 100%;
+    width: 41.67%;
+    min-width: 0;
+    border-radius: 0 46px 46px 0;
+    background: linear-gradient(180deg, #fff199 0%, #ffcb2e 15%, #ff9d00 44%, #ff6200 78%, #ea3500 100%);
+    box-shadow:
+      0 0 28px rgba(255, 145, 0, 0.95),
+      0 0 48px rgba(255, 82, 0, 0.65),
+      inset 0 8px 14px rgba(255, 255, 235, 0.75),
+      inset 0 -10px 16px rgba(190, 32, 0, 0.55);
+    transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+  }
+
+  .bar-fill-gloss {
+    position: absolute;
+    left: 0;
+    right: 12px;
+    top: 7px;
+    height: 22px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 240, 0.85), rgba(255, 240, 160, 0.08));
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .bar-fill::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 16%,
+      rgba(255, 255, 224, 0.35) 45%,
+      rgba(255, 255, 255, 0.6) 50%,
+      rgba(255, 255, 224, 0.25) 55%,
+      transparent 84%
+    );
+    background-size: 220% 100%;
+    animation: aperolShimmer 3.1s linear infinite;
+    z-index: 3;
+  }
+  @keyframes aperolShimmer {
+    0% { background-position: 210% 0; }
+    100% { background-position: -120% 0; }
+  }
+
+  .bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    right: 3px;
+    width: 14px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff, #fff2a6, #ffc82e);
+    box-shadow: 0 0 18px #ffffff, 0 0 28px #ffae00;
+    opacity: 0.92;
+    z-index: 5;
+  }
+
+  .fill-paws {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 78px;
+    padding-left: 36px;
+    opacity: 0.42;
+    pointer-events: none;
+    animation: pawsDrift 11s linear infinite;
+    z-index: 2;
+  }
+  @keyframes pawsDrift {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-124px); }
+  }
+  .fill-paw {
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 6px #fff3a6);
+  }
+  .fill-paw:nth-child(odd)  { transform: translateY(-10px) rotate(-12deg); }
+  .fill-paw:nth-child(even) { transform: translateY(14px) rotate(14deg) scale(0.9); }
+
+  .bar-bubbles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .bar-bubbles span {
+    position: absolute;
+    bottom: -14px;
+    left: var(--x, 20%);
+    width: var(--sz, 10px);
+    height: var(--sz, 10px);
+    border-radius: 50%;
+    border: 2px solid rgba(255, 250, 210, 0.85);
+    background: rgba(255, 255, 255, 0.22);
+    animation: barBubbleUp var(--dur, 2.8s) ease-in infinite;
+    animation-delay: var(--del, 0s);
+  }
+  @keyframes barBubbleUp {
+    0% { transform: translateY(0) scale(0.6); opacity: 0; }
+    20% { opacity: 0.9; }
+    100% { transform: translateY(-116px) scale(1.1); opacity: 0; }
+  }
+
+  /* ==============================================================
+     ШАР 2 (z-index: 20): ГОТОВИЙ ВИРІЗАНИЙ bar_art.png (БЕЗ CORS!)
+     ============================================================== */
+  #artImg {
+    position: absolute;
+    inset: 0;
+    width: 1536px;
+    height: 1024px;
+    z-index: 20;
+    pointer-events: none;
+    display: block;
+    object-fit: contain;
+  }
+
+  .art-placeholder {
+    position: absolute;
+    inset: 140px 220px;
+    z-index: 25;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    border: 3px dashed rgba(78, 242, 255, 0.7);
+    border-radius: 36px;
+    background: rgba(16, 7, 42, 0.88);
+    color: #d9f3ff;
+    font-size: 28px;
+    font-weight: 800;
+    text-align: center;
+    padding: 40px;
+    cursor: pointer;
+  }
+  .art-placeholder.visible { display: flex; }
+
+  /* ==============================================================
+     ШАР 3 (z-index: 30): ЖИВИЙ ТЕКСТ У КАПСУЛАХ ПОВЕРХ АРТУ
+     ============================================================== */
+  .title-slot {
+    position: absolute;
+    left: 468px;
+    top: 704px;
+    width: 592px;
+    height: 54px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .title-text {
+    font-size: 31px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: #ffffff;
+    white-space: nowrap;
+    text-shadow: 0 0 12px rgba(255, 255, 255, 0.55), 0 0 22px rgba(155, 77, 255, 0.65);
+  }
+  .title-slot.scrolling {
+    justify-content: flex-start;
+    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  }
+  .title-slot.scrolling .title-text {
+    display: inline-block;
+    padding-left: 100%;
+    animation: marqueeScroll 12s linear infinite;
+  }
+  @keyframes marqueeScroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+
+  .amount-slot {
+    position: absolute;
+    left: 486px;
+    top: 899px;
+    width: 548px;
+    height: 66px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .amount-cur {
+    font-size: 46px;
+    font-weight: 900;
+    color: #ffd43b;
+    text-shadow: 0 0 16px rgba(255, 174, 0, 0.85);
+    white-space: nowrap;
+  }
+  .amount-slash {
+    font-size: 42px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.82);
+  }
+  .amount-target {
+    font-size: 46px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 0 14px rgba(255, 255, 255, 0.5);
+    white-space: nowrap;
+  }
+
+  /* ==============================================================
+     ШАР 4 (z-index: 45-50): ТОСТ ДОНАТУ ТА КОНФЕТТІ
+     ============================================================== */
   #fxCanvas {
     position: absolute;
     inset: 0;
-    width: 1160px;
-    height: 440px;
+    width: 1536px;
+    height: 1024px;
+    z-index: 45;
     pointer-events: none;
-    z-index: 60;
   }
 
-  /* Donation Toast */
   .donate-toast {
     position: absolute;
-    top: 10px;
-    left: 440px;
-    transform: translateX(-50%) translateY(-18px) scale(0.9);
+    top: 88px;
+    left: 410px;
+    transform: translateX(-50%) translateY(-24px) scale(0.9);
     opacity: 0;
     pointer-events: none;
-    z-index: 75;
-    padding: 10px 24px;
+    z-index: 50;
+    padding: 14px 32px;
     border-radius: 999px;
     background: linear-gradient(135deg, rgba(25, 11, 58, 0.96), rgba(55, 16, 92, 0.94));
-    border: 2px solid var(--neon-cyan);
-    box-shadow: 0 0 18px rgba(78, 242, 255, 0.7), 0 0 34px rgba(255, 61, 240, 0.45);
+    border: 3px solid var(--neon-cyan);
+    box-shadow: 0 0 24px rgba(78, 242, 255, 0.72), 0 0 42px rgba(255, 61, 240, 0.48);
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 14px;
     white-space: nowrap;
     transition: opacity 0.38s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -90,478 +398,22 @@
   .donate-toast .amt {
     color: #ffd35c;
     font-weight: 900;
-    font-size: 20px;
-    text-shadow: 0 0 10px rgba(255, 166, 0, 0.85);
+    font-size: 32px;
+    text-shadow: 0 0 14px rgba(255, 166, 0, 0.85);
   }
-  .donate-toast .sep { color: var(--neon-pink); font-weight: 800; }
+  .donate-toast .sep { color: var(--neon-pink); font-weight: 900; font-size: 28px; }
   .donate-toast .who {
     color: #fff;
     font-weight: 800;
-    font-size: 18px;
-    max-width: 280px;
+    font-size: 28px;
+    max-width: 420px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* Main Left Bar Cluster */
-  .bar-cluster {
-    position: absolute;
-    left: 24px;
-    bottom: 22px;
-    width: 870px;
-    height: 396px;
-  }
-
-  /* Upper Topper (Aperol + Spritz glass + AlonaDomik neon logo) */
-  .topper-layer {
-    position: absolute;
-    left: 50%;
-    bottom: 136px;
-    width: 820px;
-    height: 270px;
-    transform: translateX(-50%);
-    z-index: 18;
-    pointer-events: none;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-  }
-  .topper-inner {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    transform-origin: center bottom;
-    animation: topperFloat 4.2s ease-in-out infinite;
-    filter: drop-shadow(0 0 14px rgba(255, 61, 240, 0.32)) drop-shadow(0 0 22px rgba(78, 242, 255, 0.28));
-  }
-  .topper-inner.celebrate {
-    animation: topperJump 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
-  }
-  @keyframes topperFloat {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50% { transform: translateY(-4px) scale(1.01); }
-  }
-  @keyframes topperJump {
-    0%, 100% { transform: translateY(0) scale(1); }
-    40% { transform: translateY(-14px) scale(1.04); }
-    75% { transform: translateY(-4px) scale(1.015); }
-  }
-
-  #topperCanvas {
-    max-width: 100%;
-    max-height: 100%;
-    display: block;
-    object-fit: contain;
-  }
-
-  .topper-placeholder {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    width: 620px;
-    height: 150px;
-    margin-bottom: 18px;
-    border: 2px dashed rgba(78, 242, 255, 0.65);
-    border-radius: 26px;
-    background: rgba(18, 9, 44, 0.72);
-    color: #cdeeff;
-    font-size: 14px;
-    font-weight: 700;
-    text-align: center;
-    padding: 14px;
-    cursor: pointer;
-    pointer-events: auto;
-  }
-  .topper-placeholder.visible { display: flex; }
-
-  /* Top Overlapping Neon Capsule (Title + Glowing Paws) */
-  .title-capsule {
-    position: absolute;
-    left: 50%;
-    bottom: 118px;
-    transform: translateX(-50%);
-    min-width: 470px;
-    max-width: 650px;
-    height: 46px;
-    padding: 0 22px;
-    border-radius: 999px;
-    z-index: 32;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    border: 2.5px solid transparent;
-    background-image:
-      linear-gradient(180deg, rgba(44, 16, 94, 0.96), rgba(20, 8, 52, 0.98)),
-      linear-gradient(90deg, #ff3df0, #a855f7, #4ef2ff);
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
-    box-shadow:
-      0 0 18px rgba(168, 85, 247, 0.75),
-      0 0 28px rgba(78, 242, 255, 0.35),
-      inset 0 2px 6px rgba(255, 255, 255, 0.22);
-  }
-
-  .paw-mini {
-    width: 22px;
-    height: 22px;
-    flex-shrink: 0;
-    filter: drop-shadow(0 0 6px #ff7bf5);
-  }
-
-  .title-marquee-wrap {
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    max-width: 560px;
-  }
-  .title-text {
-    font-size: 19px;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #ffffff;
-    white-space: nowrap;
-    text-shadow: 0 0 12px rgba(255, 255, 255, 0.55), 0 0 20px rgba(78, 242, 255, 0.55);
-  }
-  .title-marquee-wrap.scrolling {
-    justify-content: flex-start;
-    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  }
-  .title-marquee-wrap.scrolling .title-text {
-    display: inline-block;
-    padding-left: 100%;
-    animation: marqueeScroll 12s linear infinite;
-  }
-  @keyframes marqueeScroll {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-100%); }
-  }
-
-  /* Main Glossy Neon Horizontal Bar Shell */
-  .bar-shell {
-    position: absolute;
-    left: 0;
-    bottom: 42px;
-    width: 870px;
-    height: 98px;
-    border-radius: 999px;
-    padding: 9px;
-    z-index: 24;
-    border: 3.5px solid transparent;
-    background-image:
-      linear-gradient(180deg, rgba(26, 10, 62, 0.94), rgba(11, 5, 32, 0.98)),
-      linear-gradient(90deg, #ff9900 0%, #ff3df0 34%, #8b5cf6 66%, #4ef2ff 100%);
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
-    box-shadow:
-      -12px 0 28px rgba(255, 118, 0, 0.52),
-      0 0 26px rgba(192, 56, 255, 0.55),
-      12px 0 28px rgba(78, 242, 255, 0.52),
-      0 12px 28px rgba(0, 0, 0, 0.65);
-    display: flex;
-    align-items: center;
-  }
-
-  /* Inner Gloss Highlight across Bar */
-  .bar-shell::before {
-    content: '';
-    position: absolute;
-    inset: 4px 28px auto 28px;
-    height: 22px;
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent);
-    pointer-events: none;
-    z-index: 10;
-  }
-
-  /* Left Orange Paw Medallion */
-  .medallion {
-    width: 76px;
-    height: 76px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    z-index: 12;
-  }
-  .medallion-left {
-    background: radial-gradient(circle at 35% 30%, #9a3412, #431407 75%);
-    border: 3.5px solid #ffbe3b;
-    box-shadow:
-      0 0 18px rgba(255, 145, 0, 0.85),
-      inset 0 0 14px rgba(255, 190, 59, 0.55);
-  }
-  .medallion-right {
-    background: radial-gradient(circle at 35% 30%, #4c1d95, #1e0842 78%);
-    border: 3.5px solid #a855f7;
-    box-shadow:
-      0 0 18px rgba(168, 85, 247, 0.85),
-      0 0 26px rgba(78, 242, 255, 0.45),
-      inset 0 0 14px rgba(78, 242, 255, 0.35);
-    transition: transform 0.35s ease, box-shadow 0.35s ease;
-  }
-  .medallion-right.goal-reached {
-    border-color: #ffd447;
-    box-shadow: 0 0 28px rgba(255, 212, 71, 0.95), 0 0 42px rgba(255, 61, 240, 0.7);
-    animation: medalPulse 1.6s ease-in-out infinite;
-  }
-  @keyframes medalPulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.08); }
-  }
-
-  /* Progress Track between Medallions */
-  .bar-track {
-    position: relative;
-    flex: 1;
-    height: 60px;
-    margin: 0 -10px;
-    background: linear-gradient(180deg, rgba(16, 6, 42, 0.96), rgba(32, 12, 74, 0.92), rgba(14, 5, 36, 0.98));
-    border-top: 2px solid rgba(155, 77, 255, 0.45);
-    border-bottom: 2px solid rgba(78, 242, 255, 0.35);
-    overflow: hidden;
-    box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.78);
-  }
-
-  /* Animated Orange Aperol Liquid Fill */
-  .bar-fill {
-    position: relative;
-    height: 100%;
-    width: 42%;
-    min-width: 14px;
-    border-radius: 0 26px 26px 0;
-    background: linear-gradient(180deg, #ffe066 0%, #ffa200 28%, #ff6a00 68%, #e03200 100%);
-    box-shadow:
-      0 0 24px rgba(255, 136, 0, 0.92),
-      0 0 42px rgba(255, 85, 0, 0.65),
-      inset 0 4px 10px rgba(255, 255, 220, 0.65),
-      inset 0 -6px 12px rgba(180, 28, 0, 0.55);
-    transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-    overflow: hidden;
-  }
-
-  /* Shimmer Wave Sweeping Across Liquid */
-  .bar-fill::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      110deg,
-      transparent 15%,
-      rgba(255, 255, 220, 0.42) 45%,
-      rgba(255, 255, 255, 0.62) 50%,
-      rgba(255, 255, 220, 0.32) 55%,
-      transparent 85%
-    );
-    background-size: 220% 100%;
-    animation: aperolShimmer 3.2s linear infinite;
-  }
-  @keyframes aperolShimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -120% 0; }
-  }
-
-  /* Bright Glowing Meniscus Edge */
-  .bar-fill::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    bottom: 3px;
-    right: 2px;
-    width: 10px;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #ffffff, #fff2a6, #ffd040);
-    box-shadow: 0 0 14px #ffffff, 0 0 22px #ffae00;
-    opacity: 0.92;
-  }
-
-  /* Floating Glowing Paw Pattern Inside Orange Fill (matches reference!) */
-  .fill-paws {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    gap: 54px;
-    padding-left: 28px;
-    opacity: 0.46;
-    pointer-events: none;
-    animation: pawsDrift 10s linear infinite;
-  }
-  @keyframes pawsDrift {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-82px); }
-  }
-  .fill-paw-icon {
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    filter: drop-shadow(0 0 6px #fff3a6);
-  }
-  .fill-paw-icon:nth-child(even) { transform: translateY(-7px) rotate(14deg) scale(0.86); }
-  .fill-paw-icon:nth-child(odd) { transform: translateY(6px) rotate(-12deg); }
-
-  /* Rising Bubbles Inside Horizontal Bar */
-  .bar-bubbles {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  .bar-bubbles span {
-    position: absolute;
-    bottom: -10px;
-    width: var(--sz, 7px);
-    height: var(--sz, 7px);
-    left: var(--x, 20%);
-    border-radius: 50%;
-    border: 1.5px solid rgba(255, 248, 200, 0.85);
-    background: rgba(255, 255, 255, 0.2);
-    animation: barBubbleUp var(--dur, 2.8s) ease-in infinite;
-    animation-delay: var(--del, 0s);
-  }
-  @keyframes barBubbleUp {
-    0% { transform: translateY(0) scale(0.6); opacity: 0; }
-    20% { opacity: 0.9; }
-    100% { transform: translateY(-68px) scale(1.1); opacity: 0; }
-  }
-
-  /* Bottom Overlapping Neon Capsule (1 250 ₴ / 3 000 ₴) */
-  .amount-capsule {
-    position: absolute;
-    left: 50%;
-    bottom: 4px;
-    transform: translateX(-50%);
-    min-width: 340px;
-    height: 48px;
-    padding: 0 28px;
-    border-radius: 999px;
-    z-index: 32;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    border: 2.5px solid transparent;
-    background-image:
-      linear-gradient(180deg, rgba(36, 14, 78, 0.97), rgba(16, 7, 42, 0.98)),
-      linear-gradient(90deg, #ff3df0, #a855f7, #4ef2ff);
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
-    box-shadow:
-      0 0 18px rgba(255, 61, 240, 0.65),
-      0 0 26px rgba(78, 242, 255, 0.4),
-      0 8px 18px rgba(0, 0, 0, 0.55);
-  }
-  .amount-cur {
-    font-size: 24px;
-    font-weight: 900;
-    color: #ffd35c;
-    text-shadow: 0 0 12px rgba(255, 174, 0, 0.85);
-  }
-  .amount-slash {
-    font-size: 22px;
-    font-weight: 800;
-    color: rgba(255, 255, 255, 0.6);
-  }
-  .amount-target {
-    font-size: 24px;
-    font-weight: 900;
-    color: #ffffff;
-    text-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
-  }
-
-  /* Right Neon Glass QR-Dock (matches Option 1 visualization) */
-  .qr-dock {
-    position: absolute;
-    right: 26px;
-    bottom: 34px;
-    width: 214px;
-    padding: 13px 14px 14px;
-    border-radius: 22px;
-    z-index: 30;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 9px;
-    border: 2.5px solid transparent;
-    background-image:
-      linear-gradient(155deg, rgba(44, 16, 98, 0.94), rgba(16, 7, 44, 0.97)),
-      linear-gradient(135deg, #4ef2ff, #a855f7, #ff3df0);
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
-    box-shadow:
-      0 0 24px rgba(155, 77, 255, 0.65),
-      0 0 38px rgba(78, 242, 255, 0.34),
-      0 12px 28px rgba(0, 0, 0, 0.62);
-    transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .qr-dock.hidden-auto {
-    opacity: 0;
-    transform: translateX(40px) scale(0.9);
-    pointer-events: none;
-  }
-
-  .qr-header {
-    font-size: 16px;
-    font-weight: 900;
-    letter-spacing: 1.6px;
-    text-transform: uppercase;
-    background: linear-gradient(90deg, #9dfaff, #f5b8ff);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.8));
-  }
-
-  .qr-box {
-    position: relative;
-    width: 174px;
-    height: 174px;
-    border-radius: 14px;
-    padding: 7px;
-    background: rgba(24, 9, 58, 0.92);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: inset 0 0 12px rgba(78, 242, 255, 0.25);
-  }
-  .qr-box.high-contrast {
-    background: #ffffff;
-  }
-
-  #qrCanvas, #qrCustomImg {
-    width: 160px;
-    height: 160px;
-    border-radius: 8px;
-    display: block;
-    object-fit: contain;
-  }
-  #qrCustomImg { display: none; }
-
-  .qr-twitch-badge {
-    position: absolute;
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-    background: #230c4d;
-    border: 2px solid #c084fc;
-    box-shadow: 0 0 10px rgba(168, 85, 247, 0.85);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-  }
-  .qr-box.high-contrast .qr-twitch-badge {
-    background: #ffffff;
-    border-color: #7c3aed;
-  }
-
-  /* Preview Controls (hidden in ?obs=1) */
+  /* ==============================================================
+     КЕРУВАННЯ В РЕЖИМІ ПРЕВ'Ю (ховається при ?obs=1)
+     ============================================================== */
   .top-controls {
     position: fixed;
     top: 14px;
@@ -609,7 +461,6 @@
     box-shadow: 0 0 16px rgba(78, 242, 255, 0.35);
   }
 
-  /* Settings Drawer */
   .drawer {
     position: fixed;
     top: 0;
@@ -692,7 +543,6 @@
     font-weight: 700;
     outline: none;
   }
-  .field input[type="range"] { width: 100%; accent-color: #ff7a00; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .check-row {
     display: flex;
@@ -743,137 +593,87 @@
 
 <div class="stage-wrap">
   <div class="widget-stage" id="widgetStage">
-    <canvas id="fxCanvas" width="1160" height="440"></canvas>
+    <div class="widget-body" id="widgetBody">
 
-    <!-- Donation Toast -->
-    <div id="donateToast" class="donate-toast">
-      <span class="amt" id="toastAmt">+100 ₴</span>
-      <span class="sep">•</span>
-      <span class="who" id="toastWho">Андрій</span>
-    </div>
-
-    <!-- Main Bar + Topper Cluster -->
-    <div class="bar-cluster">
-      <!-- Topper Graphic (Aperol + Spritz + AlonaDomik neon logo) -->
-      <div class="topper-layer" id="topperLayer">
-        <div class="topper-inner" id="topperInner">
-          <canvas id="topperCanvas"></canvas>
-          <div class="topper-placeholder" id="topperPlaceholder" title="Клікни, щоб вибрати topper.png">
-            🐾 Поклади поруч файл <b>topper.png</b> (Апероль + келих + AlonaDomik)<br>або клікни тут для локального тесту
-          </div>
-        </div>
-      </div>
-
-      <!-- Top Overlapping Neon Title Capsule -->
-      <div class="title-capsule">
-        <svg class="paw-mini" viewBox="0 0 64 64" fill="#f5d0fe">
-          <circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/>
-          <path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/>
-        </svg>
-        <div class="title-marquee-wrap" id="titleWrap">
-          <span class="title-text" id="dispTitle">АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ</span>
-        </div>
-        <svg class="paw-mini" viewBox="0 0 64 64" fill="#f5d0fe">
-          <circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/>
-          <path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/>
-        </svg>
-      </div>
-
-      <!-- Glossy Neon Progress Bar -->
-      <div class="bar-shell">
-        <!-- Left Orange Paw Medallion -->
-        <div class="medallion medallion-left">
-          <svg width="44" height="44" viewBox="0 0 64 64">
-            <defs>
-              <linearGradient id="goldPaw" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#fff099"/>
-                <stop offset="100%" stop-color="#ff9d00"/>
-              </linearGradient>
-            </defs>
-            <g fill="url(#goldPaw)" filter="drop-shadow(0 0 6px #ffae00)">
-              <ellipse cx="14" cy="27" rx="6.5" ry="8.5" transform="rotate(-18 14 27)"/>
-              <ellipse cx="26" cy="16" rx="6.5" ry="8.5" transform="rotate(-6 26 16)"/>
-              <ellipse cx="40" cy="16" rx="6.5" ry="8.5" transform="rotate(6 40 16)"/>
-              <ellipse cx="51" cy="27" rx="6.5" ry="8.5" transform="rotate(18 51 27)"/>
-              <path d="M17 44 C17 32, 47 32, 47 44 C47 54, 38 56, 32 53 C26 56, 17 54, 17 44 Z"/>
-            </g>
+      <!-- ШАР 1A: Живий QR-код під прорізом планшета -->
+      <div class="qr-underlay" id="qrUnderlay">
+        <canvas id="qrCanvas" width="232" height="232"></canvas>
+        <img id="qrCustomImg" alt="QR" />
+        <div class="qr-twitch-badge" id="qrBadge">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M4 2L2 6V20H7V23L10 20H14L22 12V2H4ZM20 11L17 14H12L9 17V14H5V4H20V11Z" fill="#7c3aed"/>
+            <rect x="15" y="7" width="2" height="5" fill="#4ef2ff"/>
+            <rect x="10" y="7" width="2" height="5" fill="#4ef2ff"/>
           </svg>
         </div>
+      </div>
 
-        <!-- Track + Animated Liquid Fill -->
-        <div class="bar-track">
+      <!-- ШАР 1B: Жива помаранчева шкала прогрес-бару під прорізом -->
+      <div class="bar-underlay">
+        <div class="bar-fill-range">
           <div class="bar-fill" id="barFill">
+            <div class="bar-fill-gloss"></div>
             <div class="fill-paws">
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
-              <svg class="fill-paw-icon" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
+              <svg class="fill-paw" viewBox="0 0 64 64" fill="#fff3b0"><circle cx="16" cy="24" r="7"/><circle cx="28" cy="14" r="7"/><circle cx="42" cy="15" r="7"/><circle cx="52" cy="26" r="6.5"/><path d="M18 42 C18 32, 46 32, 46 42 C46 51, 38 54, 32 52 C26 54, 18 51, 18 42 Z"/></svg>
             </div>
             <div class="bar-bubbles">
-              <span style="--x:8%;--sz:6px;--dur:2.4s;--del:0s"></span>
-              <span style="--x:21%;--sz:8px;--dur:3.1s;--del:0.6s"></span>
-              <span style="--x:35%;--sz:5px;--dur:2.7s;--del:1.2s"></span>
-              <span style="--x:50%;--sz:7px;--dur:2.9s;--del:0.3s"></span>
-              <span style="--x:64%;--sz:6px;--dur:2.5s;--del:1.6s"></span>
-              <span style="--x:79%;--sz:8px;--dur:3.2s;--del:0.9s"></span>
-              <span style="--x:91%;--sz:5px;--dur:2.3s;--del:1.9s"></span>
+              <span style="--x:7%;--sz:9px;--dur:2.4s;--del:0s"></span>
+              <span style="--x:18%;--sz:12px;--dur:3.1s;--del:0.6s"></span>
+              <span style="--x:31%;--sz:8px;--dur:2.7s;--del:1.2s"></span>
+              <span style="--x:45%;--sz:11px;--dur:2.9s;--del:0.3s"></span>
+              <span style="--x:59%;--sz:9px;--dur:2.5s;--del:1.5s"></span>
+              <span style="--x:74%;--sz:12px;--dur:3.2s;--del:0.9s"></span>
+              <span style="--x:88%;--sz:8px;--dur:2.3s;--del:1.8s"></span>
             </div>
           </div>
         </div>
-
-        <!-- Right Neon Paw-Heart Medallion -->
-        <div class="medallion medallion-right" id="medallionRight">
-          <svg width="46" height="46" viewBox="0 0 64 64">
-            <g fill="none" stroke="#9dfaff" stroke-width="3.2" filter="drop-shadow(0 0 6px #c084fc)">
-              <ellipse cx="14" cy="25" rx="5.5" ry="7.5" transform="rotate(-18 14 25)"/>
-              <ellipse cx="26" cy="15" rx="5.5" ry="7.5" transform="rotate(-6 26 15)"/>
-              <ellipse cx="39" cy="15" rx="5.5" ry="7.5" transform="rotate(6 39 15)"/>
-              <ellipse cx="50" cy="25" rx="5.5" ry="7.5" transform="rotate(18 50 25)"/>
-            </g>
-            <path d="M32 52 C32 52, 16 42, 16 33 C16 28, 20 25, 24.5 25 C28 25, 30.5 27.2, 32 29.8 C33.5 27.2, 36 25, 39.5 25 C44 25, 48 28, 48 33 C48 42, 32 52, 32 52 Z"
-                  fill="#ffffff" stroke="#ff62f2" stroke-width="2" filter="drop-shadow(0 0 8px #ff3df0)"/>
-          </svg>
-        </div>
       </div>
 
-      <!-- Bottom Overlapping Neon Amount Capsule -->
-      <div class="amount-capsule">
+      <!-- ШАР 2: Вже вирізаний прозорий арт bar_art.png -->
+      <img id="artImg" src="./bar_art.png" alt="AlonaDomik Bar" />
+      <div class="art-placeholder" id="artPlaceholder">
+        <div>🐾 Поклади поруч вирізаний файл <b>bar_art.png</b></div>
+        <div style="font-size:20px;color:#a5b4fc">або клікни тут, щоб вибрати його з комп'ютера</div>
+      </div>
+
+      <!-- ШАР 3: Живий текст у капсулах -->
+      <div class="title-slot" id="titleSlot">
+        <span class="title-text" id="dispTitle">АПЕРОЛЬКИ НА ЕКСПЕДИЦІЮ</span>
+      </div>
+
+      <div class="amount-slot">
         <span class="amount-cur" id="dispCurrent">1 250 ₴</span>
         <span class="amount-slash">/</span>
         <span class="amount-target" id="dispTarget">3 000 ₴</span>
       </div>
     </div>
 
-    <!-- Right Neon Glass QR-Dock -->
-    <div class="qr-dock" id="qrDock">
-      <div class="qr-header">DONATELLO</div>
-      <div class="qr-box" id="qrBox">
-        <canvas id="qrCanvas" width="160" height="160"></canvas>
-        <img id="qrCustomImg" alt="QR" />
-        <div class="qr-twitch-badge" id="qrBadge">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M4 2L2 6V20H7V23L10 20H14L22 12V2H4ZM20 11L17 14H12L9 17V14H5V4H20V11Z" fill="#a855f7"/>
-            <rect x="15" y="7" width="2" height="5" fill="#4ef2ff"/>
-            <rect x="10" y="7" width="2" height="5" fill="#4ef2ff"/>
-          </svg>
-        </div>
-      </div>
+    <!-- ШАР 4: Тост і конфетті -->
+    <div id="donateToast" class="donate-toast">
+      <span class="amt" id="toastAmt">+100 ₴</span>
+      <span class="sep">•</span>
+      <span class="who" id="toastWho">Андрій</span>
     </div>
+    <canvas id="fxCanvas" width="1536" height="1024"></canvas>
   </div>
 </div>
 
-<!-- Settings Drawer -->
+<!-- Панель налаштувань (кнопка або клавіша S) -->
 <aside class="drawer" id="drawer">
   <div class="drawer-head">
-    <h2>🐾 Горизонтальний бар — Налаштування</h2>
+    <h2>🐾 Бар Аперолю — Налаштування</h2>
     <button class="btn-close" id="btnClose">✕</button>
   </div>
 
-  <!-- 1. Streamer.bot WebSocket -->
   <div class="sec">
     <div class="sec-title">1. Підключення Streamer.bot (WebSocket)</div>
     <div class="field">
@@ -881,17 +681,15 @@
       <input type="text" id="inWsUrl" value="ws://127.0.0.1:8080/" />
     </div>
     <div class="field">
-      <label>Назва Action синхронізації у Streamer.bot</label>
+      <label>Action синхронізації у Streamer.bot</label>
       <input type="text" id="inSyncAction" value="Widgets — Sync" />
     </div>
     <div class="btn-row">
       <button class="btn sec-btn" id="btnWsReconnect">🔌 Перепідключити</button>
       <button class="btn" id="btnTestDonate">🎉 Тест +100 ₴</button>
     </div>
-    <div class="hint">Синхронізується з тим самим Streamer.bot, що й келих — обидва віджети оновлюються одночасно.</div>
   </div>
 
-  <!-- 2. Local Preview -->
   <div class="sec">
     <div class="sec-title">2. Перевірка збору (локально)</div>
     <div class="field">
@@ -914,78 +712,40 @@
     </div>
   </div>
 
-  <!-- 3. QR-Dock -->
   <div class="sec">
-    <div class="sec-title">3. QR-док праворуч</div>
+    <div class="sec-title">3. QR-код у планшеті Апероля</div>
     <div class="field">
       <label>Посилання Donatello (для QR)</label>
       <input type="text" id="inQrUrl" />
     </div>
     <div class="field">
-      <label>Свій QR-файл (необов'язково)</label>
-      <input type="text" id="inQrImg" placeholder="Наприклад ./qr.png або залиш порожнім" />
-    </div>
-    <div class="row2">
-      <div class="field">
-        <label>Стиль QR</label>
-        <select id="inQrStyle">
-          <option value="neon">Неоновий (як на фото)</option>
-          <option value="white">Контрастний білий</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Режим показу</label>
-        <select id="inQrMode">
-          <option value="always">Завжди на екрані</option>
-          <option value="auto">Автопоказ (виїжджає)</option>
-          <option value="hidden">Приховати QR</option>
-        </select>
-      </div>
-    </div>
-    <label class="check-row"><input type="checkbox" id="inQrBadge" checked /> Показувати логотип Twitch по центру QR</label>
-  </div>
-
-  <!-- 4. Topper + Chroma-Key -->
-  <div class="sec">
-    <div class="sec-title">4. Верхній арт (topper.png)</div>
-    <div class="field">
-      <label>Шлях до картинки</label>
-      <input type="text" id="inTopperSrc" value="./topper.png" />
-    </div>
-    <input type="file" id="inTopperFile" accept="image/*" style="display:none" />
-    <div class="btn-row" style="margin-bottom:10px">
-      <button class="btn sec-btn" id="btnPickTopper">🖼️ Обрати файл з ПК</button>
-    </div>
-    <div class="row2">
-      <div class="field">
-        <label><span>Масштаб</span><span id="valScale">104%</span></label>
-        <input type="range" id="inScale" min="65" max="145" value="104" />
-      </div>
-      <div class="field">
-        <label><span>Висота Y</span><span id="valY">10px</span></label>
-        <input type="range" id="inY" min="-60" max="60" value="10" />
-      </div>
-    </div>
-    <div class="row2">
-      <div class="field">
-        <label><span>Зсув X</span><span id="valX">0px</span></label>
-        <input type="range" id="inX" min="-80" max="80" value="0" />
-      </div>
-      <div class="field">
-        <label><span>Хромакей поріг</span><span id="valChroma">46</span></label>
-        <input type="range" id="inChroma" min="15" max="95" value="46" />
-      </div>
+      <label>Свій QR-файл (необов'язково, напр. ./qr.png)</label>
+      <input type="text" id="inQrImg" placeholder="Залиш порожнім для автогенерації" />
     </div>
     <div class="field">
-      <label><span>Придушення зеленого (Spill)</span><span id="valSpill">88%</span></label>
-      <input type="range" id="inSpill" min="0" max="100" value="88" />
+      <label>Стиль фону QR</label>
+      <select id="inQrStyle">
+        <option value="white">Контрастний білий (як на макеті)</option>
+        <option value="neon">Темний неоновий</option>
+      </select>
     </div>
-    <div class="hint">Зелений фон у <code>topper.png</code> прибирається автоматично прямо в браузері / OBS.</div>
+    <label class="check-row"><input type="checkbox" id="inQrBadge" /> Додати логотип Twitch по центру QR</label>
   </div>
 
-  <!-- 5. OBS URL -->
   <div class="sec">
-    <div class="sec-title">5. Посилання для OBS (1160 × 440)</div>
+    <div class="sec-title">4. Вирізана картинка (bar_art.png)</div>
+    <div class="field">
+      <label>Шлях до файлу</label>
+      <input type="text" id="inArtSrc" value="./bar_art.png" />
+    </div>
+    <input type="file" id="inArtFile" accept="image/*" style="display:none" />
+    <div class="btn-row">
+      <button class="btn sec-btn" id="btnPickArt">🖼️ Обрати файл з ПК</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">5. Посилання для OBS (1200 × 800)</div>
     <div class="btn-row">
       <button class="btn sec-btn" id="btnCopyObs">📋 Скопіювати URL (?obs=1)</button>
       <button class="btn sec-btn" id="btnReset">↺ Скинути</button>
@@ -996,7 +756,7 @@
 
 <script>
 (() => {
-  const STORAGE_KEY = 'alona_bar_widget_v3';
+  const STORAGE_KEY = 'alona_bar_tablet_v5';
   const urlParams = new URLSearchParams(window.location.search);
   const isObs = urlParams.get('obs') === '1';
 
@@ -1012,15 +772,9 @@
     currency: '₴',
     qrUrl: 'https://donatello.to/AlonaDomik',
     qrImg: '',
-    qrStyle: 'neon',
-    qrMode: 'always',
-    qrBadge: true,
-    topperSrc: './topper.png',
-    scale: 104,
-    offsetX: 0,
-    offsetY: 10,
-    chroma: 46,
-    spill: 88
+    qrStyle: 'white',
+    qrBadge: false,
+    artSrc: './bar_art.png'
   };
 
   let state = { ...DEFAULTS };
@@ -1034,14 +788,12 @@
   const dispCurrent = $('dispCurrent');
   const dispTarget = $('dispTarget');
   const dispTitle = $('dispTitle');
-  const titleWrap = $('titleWrap');
+  const titleSlot = $('titleSlot');
   const barFill = $('barFill');
-  const medallionRight = $('medallionRight');
-  const topperInner = $('topperInner');
-  const topperCanvas = $('topperCanvas');
-  const topperPlaceholder = $('topperPlaceholder');
-  const qrDock = $('qrDock');
-  const qrBox = $('qrBox');
+  const widgetBody = $('widgetBody');
+  const artImg = $('artImg');
+  const artPlaceholder = $('artPlaceholder');
+  const qrUnderlay = $('qrUnderlay');
   const qrCanvas = $('qrCanvas');
   const qrCustomImg = $('qrCustomImg');
   const qrBadge = $('qrBadge');
@@ -1055,9 +807,9 @@
 
   function fitStage() {
     const stage = $('widgetStage');
-    const sx = window.innerWidth / 1160;
-    const sy = window.innerHeight / 440;
-    const s = Math.min(sx, sy, 1);
+    const sx = window.innerWidth / 1536;
+    const sy = window.innerHeight / 1024;
+    const s = Math.min(sx, sy);
     stage.style.transform = `scale(${s})`;
   }
   window.addEventListener('resize', fitStage);
@@ -1072,6 +824,21 @@
     return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
+  // Завантаження готового вирізаного PNG (працює і локально file://, і на GitHub, і в OBS)
+  artImg.addEventListener('load', () => {
+    artImg.style.display = 'block';
+    artPlaceholder.classList.remove('visible');
+  });
+  artImg.addEventListener('error', () => {
+    artImg.style.display = 'none';
+    artPlaceholder.classList.add('visible');
+  });
+
+  function loadArt(src) {
+    artImg.src = src;
+  }
+
+  // Плавна анімація лічильника та частинок
   let displayedCurrent = state.current;
 
   function animateLoop() {
@@ -1094,30 +861,20 @@
 
     const pct = Math.max(0, Math.min(100, state.target > 0 ? (state.current / state.target) * 100 : 0));
     barFill.style.width = `${pct}%`;
-    medallionRight.classList.toggle('goal-reached', pct >= 100);
 
-    titleWrap.classList.remove('scrolling');
+    titleSlot.classList.remove('scrolling');
     requestAnimationFrame(() => {
-      if (dispTitle.scrollWidth > titleWrap.clientWidth + 4) {
-        titleWrap.classList.add('scrolling');
+      if (dispTitle.scrollWidth > titleSlot.clientWidth + 6) {
+        titleSlot.classList.add('scrolling');
       }
     });
 
-    $('topperLayer').style.transform = `translateX(calc(-50% + ${state.offsetX}px)) translateY(${state.offsetY}px) scale(${state.scale / 100})`;
-
     renderQR();
-    setupQrTimer();
   }
 
   function renderQR() {
-    qrBox.classList.toggle('high-contrast', state.qrStyle === 'white');
+    qrUnderlay.classList.toggle('neon-style', state.qrStyle === 'neon');
     qrBadge.style.display = state.qrBadge ? 'flex' : 'none';
-
-    if (state.qrMode === 'hidden') {
-      qrDock.style.display = 'none';
-      return;
-    }
-    qrDock.style.display = 'flex';
 
     if (state.qrImg && state.qrImg.trim()) {
       qrCanvas.style.display = 'none';
@@ -1130,31 +887,23 @@
     qrCanvas.style.display = 'block';
 
     const ctx = qrCanvas.getContext('2d');
-    const size = 160;
+    const size = 232;
     ctx.clearRect(0, 0, size, size);
 
     const url = (state.qrUrl || 'https://donatello.to/AlonaDomik').trim();
     try {
       if (typeof qrcode === 'function') {
-        const qr = qrcode(0, 'H');
+        const qr = qrcode(0, state.qrBadge ? 'H' : 'M');
         qr.addData(url);
         qr.make();
         const count = qr.getModuleCount();
-        const pad = 7;
+        const pad = 10;
         const cell = (size - pad * 2) / count;
 
-        if (state.qrStyle === 'white') {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, size, size);
-        } else {
-          const bg = ctx.createLinearGradient(0, 0, size, size);
-          bg.addColorStop(0, '#2a0e5e');
-          bg.addColorStop(1, '#18073d');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, size, size);
-        }
+        ctx.fillStyle = state.qrStyle === 'neon' ? '#1c0848' : '#ffffff';
+        ctx.fillRect(0, 0, size, size);
 
-        ctx.fillStyle = state.qrStyle === 'white' ? '#1c093d' : '#f3e8ff';
+        ctx.fillStyle = state.qrStyle === 'neon' ? '#f3e8ff' : '#09090b';
         for (let r = 0; r < count; r++) {
           for (let c = 0; c < count; c++) {
             if (qr.isDark(r, c)) {
@@ -1168,98 +917,19 @@
 
     qrCanvas.style.display = 'none';
     qrCustomImg.style.display = 'block';
-    qrCustomImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&ecc=H&data=${encodeURIComponent(url)}`;
+    qrCustomImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&ecc=H&data=${encodeURIComponent(url)}`;
   }
 
-  let qrTimer = null;
-  function setupQrTimer() {
-    clearInterval(qrTimer);
-    qrDock.classList.remove('hidden-auto');
-    if (state.qrMode === 'auto') {
-      let visible = true;
-      qrTimer = setInterval(() => {
-        visible = !visible;
-        qrDock.classList.toggle('hidden-auto', !visible);
-      }, 15000);
-    }
-  }
-
-  // --- Topper Loader + Automatic Chroma-Key & Spill Suppression ---
-  let loadedTopperImg = null;
-  function loadTopper(src) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      loadedTopperImg = img;
-      topperPlaceholder.classList.remove('visible');
-      topperCanvas.style.display = 'block';
-      processTopper();
-    };
-    img.onerror = () => {
-      loadedTopperImg = null;
-      topperCanvas.style.display = 'none';
-      topperPlaceholder.classList.add('visible');
-    };
-    img.src = src;
-  }
-
-  function processTopper() {
-    if (!loadedTopperImg) return;
-    const w = loadedTopperImg.naturalWidth || 1280;
-    const h = loadedTopperImg.naturalHeight || 720;
-    topperCanvas.width = w;
-    topperCanvas.height = h;
-    const ctx = topperCanvas.getContext('2d', { willReadFrequently: true });
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(loadedTopperImg, 0, 0, w, h);
-
-    try {
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const d = imgData.data;
-
-      const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, ((h * w) - 1) * 4];
-      const alreadyTransparent = corners.every(idx => d[idx + 3] < 25);
-      if (alreadyTransparent) return;
-
-      const isGreen = corners.some(idx => d[idx + 1] > 140 && (d[idx + 1] - Math.max(d[idx], d[idx + 2])) > 45);
-      if (!isGreen) return;
-
-      const lowT = Math.max(10, state.chroma - 24);
-      const highT = state.chroma + 26;
-      const spillAmt = state.spill / 100;
-
-      for (let i = 0; i < d.length; i += 4) {
-        const r = d[i], g = d[i + 1], b = d[i + 2];
-        const maxRB = Math.max(r, b);
-        const gEx = g - maxRB;
-
-        if (gEx >= highT || (g > 155 && gEx > state.chroma + 8)) {
-          d[i + 3] = 0;
-        } else if (gEx > lowT) {
-          let t = (gEx - lowT) / (highT - lowT);
-          t = t * t * (3 - 2 * t);
-          d[i + 3] = Math.round((1 - t) * 255);
-        }
-
-        if (spillAmt > 0 && gEx > 8) {
-          const targetG = maxRB * 0.94 + 6;
-          d[i + 1] = Math.round(g - (g - Math.min(g, targetG)) * spillAmt);
-        }
-      }
-      ctx.putImageData(imgData, 0, 0);
-    } catch {}
-  }
-
-  // --- Celebration Confetti & Toast ---
+  // Анімація донату
   const fxCanvas = $('fxCanvas');
   const fxCtx = fxCanvas.getContext('2d');
   let particles = [];
   let toastTimeout = null;
 
   function triggerCelebration(amount, donorName) {
-    topperInner.classList.remove('celebrate');
-    void topperInner.offsetWidth;
-    topperInner.classList.add('celebrate');
+    widgetBody.classList.remove('celebrate');
+    void widgetBody.offsetWidth;
+    widgetBody.classList.add('celebrate');
 
     if (amount > 0) {
       toastAmt.textContent = `+${fmtNum(amount)} ${state.currency}`;
@@ -1269,19 +939,19 @@
       toastTimeout = setTimeout(() => donateToast.classList.remove('show'), 6000);
     }
 
-    const colors = ['#ffcf40', '#ff7a00', '#ff3df0', '#4ef2ff', '#ffffff'];
-    for (let i = 0; i < 55; i++) {
+    const colors = ['#ffd43b', '#ff7a00', '#ff3df0', '#4ef2ff', '#ffffff'];
+    for (let i = 0; i < 65; i++) {
       const angle = -Math.PI * Math.random();
-      const speed = 3 + Math.random() * 6;
+      const speed = 5 + Math.random() * 9;
       particles.push({
-        x: 120 + Math.random() * 640,
-        y: 320,
+        x: 240 + Math.random() * 1050,
+        y: 780,
         vx: Math.cos(angle) * speed * 0.9,
-        vy: Math.sin(angle) * speed - 1.8,
-        size: 4 + Math.random() * 6,
+        vy: Math.sin(angle) * speed - 3.5,
+        size: 6 + Math.random() * 8,
         color: colors[i % colors.length],
         life: 1,
-        decay: 0.012 + Math.random() * 0.012,
+        decay: 0.011 + Math.random() * 0.011,
         shape: i % 4 === 0 ? 'heart' : 'dot'
       });
     }
@@ -1289,12 +959,12 @@
 
   function updateParticles() {
     if (!particles.length) return;
-    fxCtx.clearRect(0, 0, 1160, 440);
+    fxCtx.clearRect(0, 0, 1536, 1024);
     particles = particles.filter(p => p.life > 0);
     for (const p of particles) {
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.12;
+      p.vy += 0.18;
       p.vx *= 0.985;
       p.life -= p.decay;
 
@@ -1302,20 +972,20 @@
       fxCtx.globalAlpha = Math.max(0, p.life);
       fxCtx.fillStyle = p.color;
       fxCtx.shadowColor = p.color;
-      fxCtx.shadowBlur = 10;
+      fxCtx.shadowBlur = 14;
       if (p.shape === 'heart') {
-        fxCtx.font = `${Math.round(p.size * 2.2)}px sans-serif`;
+        fxCtx.font = `${Math.round(p.size * 2.5)}px sans-serif`;
         fxCtx.fillText('❤', p.x, p.y);
       } else {
         fxCtx.beginPath();
-        fxCtx.arc(p.x, p.y, p.size * 0.6, 0, Math.PI * 2);
+        fxCtx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
         fxCtx.fill();
       }
       fxCtx.restore();
     }
   }
 
-  // --- Streamer.bot WebSocket Client ---
+  // Streamer.bot WebSocket (синхронно з віджетом келиха)
   let ws = null;
   let reconnectTimer = null;
 
@@ -1379,13 +1049,13 @@
       setWsStatus('connected', 'Streamer.bot: підключено');
       ws.send(JSON.stringify({
         request: 'Subscribe',
-        id: 'alona-bar-sub',
+        id: 'alona-bar-tablet-sub',
         events: { General: ['Custom'] }
       }));
       if (state.syncAction && state.syncAction.trim()) {
         ws.send(JSON.stringify({
           request: 'DoAction',
-          id: 'alona-bar-init',
+          id: 'alona-bar-tablet-init',
           action: { name: state.syncAction.trim() }
         }));
       }
@@ -1412,7 +1082,7 @@
     };
   }
 
-  // --- Settings Drawer Binding ---
+  // Налаштування
   function syncInputsFromState() {
     $('inWsUrl').value = state.wsUrl;
     $('inSyncAction').value = state.syncAction;
@@ -1423,22 +1093,11 @@
     $('inQrUrl').value = state.qrUrl;
     $('inQrImg').value = state.qrImg;
     $('inQrStyle').value = state.qrStyle;
-    $('inQrMode').value = state.qrMode;
     $('inQrBadge').checked = state.qrBadge;
-    $('inTopperSrc').value = state.topperSrc;
-    $('inScale').value = state.scale;
-    $('inX').value = state.offsetX;
-    $('inY').value = state.offsetY;
-    $('inChroma').value = state.chroma;
-    $('inSpill').value = state.spill;
-    $('valScale').textContent = `${state.scale}%`;
-    $('valX').textContent = `${state.offsetX}px`;
-    $('valY').textContent = `${state.offsetY}px`;
-    $('valChroma').textContent = state.chroma;
-    $('valSpill').textContent = `${state.spill}%`;
+    $('inArtSrc').value = state.artSrc;
   }
 
-  const bind = (id, key, cast = v => v, onAfter = null) => {
+  const bind = (id, key, cast = v => v) => {
     const el = $(id);
     const evt = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
     el.addEventListener(evt, () => {
@@ -1446,7 +1105,6 @@
       saveState();
       syncInputsFromState();
       renderUI();
-      if (onAfter) onAfter();
     });
   };
 
@@ -1459,27 +1117,21 @@
   bind('inQrUrl', 'qrUrl');
   bind('inQrImg', 'qrImg');
   bind('inQrStyle', 'qrStyle');
-  bind('inQrMode', 'qrMode');
   bind('inQrBadge', 'qrBadge');
-  bind('inScale', 'scale', Number);
-  bind('inX', 'offsetX', Number);
-  bind('inY', 'offsetY', Number);
-  bind('inChroma', 'chroma', Number, processTopper);
-  bind('inSpill', 'spill', Number, processTopper);
 
-  $('inTopperSrc').addEventListener('change', e => {
-    state.topperSrc = e.target.value.trim() || './topper.png';
+  $('inArtSrc').addEventListener('change', e => {
+    state.artSrc = e.target.value.trim() || './bar_art.png';
     saveState();
-    loadTopper(state.topperSrc);
+    loadArt(state.artSrc);
   });
 
-  $('btnPickTopper').addEventListener('click', () => $('inTopperFile').click());
-  topperPlaceholder.addEventListener('click', () => $('inTopperFile').click());
-  $('inTopperFile').addEventListener('change', e => {
+  $('btnPickArt').addEventListener('click', () => $('inArtFile').click());
+  artPlaceholder.addEventListener('click', () => $('inArtFile').click());
+  $('inArtFile').addEventListener('change', e => {
     const f = e.target.files[0];
     if (!f) return;
     const reader = new FileReader();
-    reader.onload = ev => loadTopper(ev.target.result);
+    reader.onload = ev => loadArt(ev.target.result);
     reader.readAsDataURL(f);
   });
 
@@ -1502,9 +1154,8 @@
 
   $('btnCopyObs').addEventListener('click', () => {
     const base = window.location.href.split('?')[0];
-    const obsUrl = `${base}?obs=1`;
-    navigator.clipboard?.writeText(obsUrl);
-    $('btnCopyObs').textContent = '✅ Скопійовано!';
+    navigator.clipboard?.writeText(`${base}?obs=1`);
+    $('btnCopyObs').textContent = '✅ Скопіювано!';
     setTimeout(() => ($('btnCopyObs').textContent = '📋 Скопіювати URL (?obs=1)'), 1800);
   });
 
@@ -1512,15 +1163,16 @@
     localStorage.removeItem(STORAGE_KEY);
     state = { ...DEFAULTS };
     syncInputsFromState();
-    loadTopper(state.topperSrc);
+    loadArt(state.artSrc);
     renderUI();
   });
 
   syncInputsFromState();
-  loadTopper(state.topperSrc);
+  loadArt(state.artSrc);
   renderUI();
   hashIntake();
   if (urlParams.get('ws')) connectWS();   // старий WebSocket тільки якщо явно вказано ?ws=
+  else setWsStatus('idle', 'Дані: через Streamer.bot → OBS');
   requestAnimationFrame(animateLoop);
 })();
 </script>
