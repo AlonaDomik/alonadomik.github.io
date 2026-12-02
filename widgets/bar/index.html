@@ -46,7 +46,6 @@
 
   /* Нативний розмір макета 1536 x 1024 — масштабується під будь-який розмір Browser Source в OBS */
   .widget-stage {
-    flex-shrink: 0;
     position: relative;
     width: 1536px;
     height: 1024px;
@@ -1008,32 +1007,10 @@
     syncInputsFromState();
     renderUI();
 
-    if (payload.isDonation && payload.donate && newDonation(payload.donate.id)) {
+    if (payload.isDonation && payload.donate) {
       triggerCelebration(Number(payload.donate.amount) || 0, payload.donate.name || '');
     }
   }
-
-  // --- Прийом даних зі Streamer.bot через хеш посилання (#d=base64) ---
-  function newDonation(id) {
-    if (!id) return true;
-    try {
-      const k = STORAGE_KEY + '_lastdon';
-      if (localStorage.getItem(k) === String(id)) return false;
-      localStorage.setItem(k, String(id));
-    } catch {}
-    return true;
-  }
-  function hashIntake() {
-    try {
-      const m = decodeURIComponent(location.hash).match(/d=([^&]+)/);
-      if (!m) return;
-      const b = m[1].replace(/-/g, '+').replace(/_/g, '/');
-      const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
-      p.type = 'ALONA_GOAL_UPDATE';
-      applyBroadcast(p);
-    } catch {}
-  }
-  window.addEventListener('hashchange', hashIntake);
 
   function connectWS() {
     clearTimeout(reconnectTimer);
@@ -1170,9 +1147,7 @@
   syncInputsFromState();
   loadArt(state.artSrc);
   renderUI();
-  hashIntake();
-  if (urlParams.get('ws')) connectWS();   // старий WebSocket тільки якщо явно вказано ?ws=
-  else setWsStatus('idle', 'Дані: через Streamer.bot → OBS');
+  connectWS();
   requestAnimationFrame(animateLoop);
 })();
 </script>
