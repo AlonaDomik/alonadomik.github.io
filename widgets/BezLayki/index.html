@@ -1,44 +1,506 @@
-using System;
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Оверлей — Без Лайки</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&family=Russo+One&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: rgba(24, 25, 36, 0.90);
+    --neon: #9146FF;
+    --neon-soft: #C08BFF;
+    --rose: #DF8CA6;
+    --text-main: #FFFFFF;
+    --danger: #FF2E4D;
+    /* Позиція наліпки-цензури поверх рота (підкоригуйте за потреби) */
+    --censor-top: 52%;
+    --censor-left: 53%;
+  }
 
-public class CPHInline
-{
-    // ================= НАЛАШТУВАННЯ =================
-    // Усе нижче має збігатися з дією "Без лайки"
-    private const int Minutes = 10;
-    private const string ObsScene  = "ОверлейБезЛайки";
-    private const string ObsSource = "БезЛайки";
-    private const string BaseUrl   = "https://alonadomik.github.io/widgets/BezLayki/";
-    // ================================================
+  * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    private void Overlay(string action, int seconds, int fails)
-    {
-        long stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        string url = BaseUrl + "#a=" + action + "&s=" + seconds + "&f=" + fails + "&t=" + stamp;
-        CPH.ObsSetBrowserSource(ObsScene, ObsSource, url);
+  body {
+    background: transparent;
+    overflow: hidden;
+    font-family: 'Montserrat', sans-serif;
+    user-select: none;
+  }
+
+  /* Верхній відступ, щоб навушники й знак оклику не обрізалися */
+  .stage {
+    padding: 66px 24px 24px 24px;
+    display: inline-block;
+  }
+
+  .widget {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 540px;
+    height: 156px;
+    background: var(--bg);
+    backdrop-filter: blur(10px);
+    border: 2.5px solid var(--neon);
+    border-radius: 26px;
+    box-shadow:
+      0 0 24px rgba(145, 70, 255, 0.38),
+      0 12px 30px rgba(0, 0, 0, 0.55),
+      inset 0 0 22px rgba(145, 70, 255, 0.16);
+    transition: transform 0.25s ease, opacity 0.35s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+
+  .widget.hidden {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+    pointer-events: none;
+  }
+
+  /* Декоративні рожеві кутові акценти в тон косичкам */
+  .corner {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0.9;
+    transition: border-color 0.25s ease;
+  }
+  .corner.tl { top: 4px; left: 4px; border-top: 4px solid var(--rose); border-left: 4px solid var(--rose); border-top-left-radius: 20px; }
+  .corner.tr { top: 4px; right: 4px; border-top: 4px solid var(--rose); border-right: 4px solid var(--rose); border-top-right-radius: 20px; }
+  .corner.bl { bottom: 4px; left: 4px; border-bottom: 4px solid var(--rose); border-left: 4px solid var(--rose); border-bottom-left-radius: 20px; }
+  .corner.br { bottom: 4px; right: 4px; border-bottom: 4px solid var(--rose); border-right: 4px solid var(--rose); border-bottom-right-radius: 20px; }
+
+  /* Маска для смайлика: верх виходить за рамку, низ акуратно обрізається по краю плашки */
+  .avatar-clip {
+    position: relative;
+    width: 210px;
+    height: 222px;
+    margin-top: -68px;
+    margin-left: 6px;
+    overflow: hidden;
+    border-bottom-left-radius: 24px;
+    flex-shrink: 0;
+    z-index: 4;
+  }
+
+  .avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: bottom center;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  }
+
+  /* Цензурна наліпка, що вилітає на рот при скиданні */
+  .censor-bar {
+    position: absolute;
+    top: var(--censor-top);
+    left: var(--censor-left);
+    transform: translate(-50%, -50%) rotate(-8deg) scale(0);
+    background: #181326;
+    color: #FFFFFF;
+    border: 2px solid var(--danger);
+    padding: 3px 10px;
+    font-weight: 900;
+    font-size: 17px;
+    letter-spacing: 2px;
+    border-radius: 6px;
+    box-shadow: 0 0 16px rgba(255, 46, 77, 0.75);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Права частина з таймером */
+  .content {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 12px 26px 12px 6px;
+    z-index: 3;
+  }
+
+  /* Фонова звукова хвиля */
+  .equalizer {
+    position: absolute;
+    inset: 18px 18px 18px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    opacity: 0.25;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .eq-bar {
+    width: 3.5px;
+    height: 16%;
+    background: linear-gradient(180deg, var(--neon-soft), var(--neon));
+    border-radius: 4px;
+    animation: eqPulse 1.35s ease-in-out infinite;
+  }
+
+  @keyframes eqPulse {
+    0%, 100% { height: 14%; }
+    50% { height: var(--h, 72%); }
+  }
+
+  .header-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 2px;
+  }
+
+  .mic-icon {
+    width: 24px;
+    height: 24px;
+    color: var(--neon-soft);
+    filter: drop-shadow(0 0 8px rgba(145, 70, 255, 0.8));
+    flex-shrink: 0;
+  }
+
+  .title {
+    color: #EFE5FF;
+    font-weight: 900;
+    font-size: 24px;
+    letter-spacing: 1.4px;
+    text-shadow: 0 0 12px rgba(145, 70, 255, 0.55);
+  }
+
+  .timer {
+    position: relative;
+    z-index: 2;
+    font-family: 'Russo One', sans-serif;
+    font-size: 74px;
+    line-height: 0.96;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 3px;
+    text-shadow:
+      0 0 22px rgba(145, 70, 255, 0.78),
+      0 4px 12px rgba(0, 0, 0, 0.65);
+  }
+
+  .fails-badge {
+    position: absolute;
+    bottom: 10px;
+    right: 22px;
+    z-index: 3;
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba(239, 229, 255, 0.7);
+    letter-spacing: 0.4px;
+  }
+  .fails-badge b {
+    color: var(--rose);
+  }
+
+  /* Стан зриву / скидання при матюку */
+  .widget.triggered {
+    border-color: var(--danger);
+    box-shadow:
+      0 0 38px rgba(255, 46, 77, 0.8),
+      inset 0 0 28px rgba(255, 46, 77, 0.35);
+    animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+  }
+
+  .widget.triggered .corner {
+    border-color: var(--danger);
+  }
+
+  .widget.triggered .timer {
+    color: var(--danger);
+    text-shadow: 0 0 24px rgba(255, 46, 77, 0.95);
+  }
+
+  .widget.triggered .eq-bar {
+    background: var(--danger);
+  }
+
+  .widget.triggered .censor-bar {
+    animation: censorPop 2.4s ease forwards;
+  }
+
+  @keyframes shake {
+    10%, 90% { transform: translate3d(-3px, 0, 0); }
+    20%, 80% { transform: translate3d(5px, -2px, 0); }
+    30%, 50%, 70% { transform: translate3d(-7px, 2px, 0); }
+    40%, 60% { transform: translate3d(7px, -1px, 0); }
+  }
+
+  @keyframes censorPop {
+    0%   { opacity: 0; transform: translate(-50%, -50%) rotate(-16deg) scale(2.1); }
+    12%  { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+    82%  { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(0.75); }
+  }
+
+  /* Тестова панель (відкрийте index.html?test=1 у браузері) */
+  .test-bar {
+    display: none;
+    margin: 0 24px;
+    gap: 8px;
+  }
+  .test-bar.active { display: flex; }
+  .test-bar button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #272838;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .test-bar button:hover { background: var(--neon); }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="widget hidden" id="widget">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+
+      <div class="avatar-clip">
+        <img src="emote.png" alt="Смайлик стрімерки" class="avatar-img" />
+        <div class="censor-bar">#@%!*</div>
+      </div>
+
+      <div class="content">
+        <div class="equalizer" id="equalizer"></div>
+
+        <div class="header-row">
+          <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="2" y1="2" x2="22" y2="22"></line>
+            <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"></path>
+            <path d="M5 10v2a7 7 0 0 0 12 5"></path>
+            <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"></path>
+            <path d="M9 9v3a3 3 0 0 0 5.12 2.12"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+            <line x1="8" y1="22" x2="16" y2="22"></line>
+          </svg>
+          <span class="title">БЕЗ ЛАЙКИ</span>
+        </div>
+
+        <div class="timer" id="timerDisplay">10:00</div>
+      </div>
+
+      <div class="fails-badge">Скидів: <b id="failsCount">0</b></div>
+    </div>
+  </div>
+
+  <div class="test-bar" id="testBar">
+    <button onclick="triggerReset()">Тест: Матюк (Скид + Error)</button>
+    <button onclick="startTimer(600)">Старт 10:00</button>
+    <button onclick="toggleVisible()">Сховати / Показати</button>
+  </div>
+
+<script>
+  // === НАЛАШТУВАННЯ ===
+  const MAX_SECONDS = 600;       // Максимум 10 хвилин (600 сек)
+  const SOUND_VOLUME = 0.35;     // Гучність вбудованого звуку Error (від 0.0 до 1.0)
+  const CUSTOM_SOUND_FILE = '';  // За бажанням вкажіть 'error.mp3' (файл у тій же папці)
+
+  const params = new URLSearchParams(window.location.search);
+  const soundEnabled = params.get('sound') !== '0';
+
+  if (params.get('test') === '1') {
+    document.getElementById('testBar').classList.add('active');
+  }
+
+  // Генерація смуг еквалайзера
+  const eq = document.getElementById('equalizer');
+  for (let i = 0; i < 30; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'eq-bar';
+    bar.style.setProperty('--h', (24 + Math.random() * 72) + '%');
+    bar.style.animationDelay = (Math.random() * -1.35).toFixed(2) + 's';
+    bar.style.animationDuration = (0.85 + Math.random() * 0.9).toFixed(2) + 's';
+    eq.appendChild(bar);
+  }
+
+  const widgetEl = document.getElementById('widget');
+  const timerEl = document.getElementById('timerDisplay');
+  const failsEl = document.getElementById('failsCount');
+
+  let remainingSeconds = MAX_SECONDS;
+  let endAt = 0;
+  let intervalId = null;
+  let fails = 0;
+  let audioCtx = null;
+
+  // Вбудований подвійний звук "Error" (без зовнішніх файлів)
+  function playErrorSound() {
+    if (!soundEnabled) return;
+
+    if (CUSTOM_SOUND_FILE) {
+      const audio = new Audio(CUSTOM_SOUND_FILE);
+      audio.volume = SOUND_VOLUME;
+      audio.play().catch(() => {});
+      return;
     }
 
-    public bool Execute()
-    {
-        bool isActive = CPH.GetGlobalVar<bool>("noSwearActive", false);
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
 
-        if (!isActive)
-        {
-            CPH.SendMessage("Режим \"Без лайки\" зараз не активний.");
-            return true;
-        }
+      const now = audioCtx.currentTime;
 
-        DateTime newEndTime = DateTime.Now.AddMinutes(Minutes);
-        CPH.SetGlobalVar("noSwearEndTime", newEndTime, false);
+      // Два короткі низькі імпульси «е-еррр!»
+      const notes = [
+        { start: 0.00, dur: 0.13, freq: 210 },
+        { start: 0.16, dur: 0.26, freq: 155 }
+      ];
 
-        // Лічильник скидів живе тут, а оверлей лише показує число
-        int fails = CPH.GetGlobalVar<int>("noSwearFails", false) + 1;
-        CPH.SetGlobalVar("noSwearFails", fails, false);
+      notes.forEach(({ start, dur, freq }) => {
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
 
-        // Оверлей: звук Error, тряска, таймер знову на 10:00, оновлений лічильник
-        Overlay("reset", Minutes * 60, fails);
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(freq, now + start);
+        osc2.frequency.setValueAtTime(freq * 1.04, now + start); // легкий дисонанс для ефекту Error
 
-        CPH.SendMessage(" % Матюк зафіксовано! Таймер \"Без лайки\" скинуто на 10 хвилин.");
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1100, now + start);
 
-        return true;
+        gain.gain.setValueAtTime(0.001, now + start);
+        gain.gain.linearRampToValueAtTime(SOUND_VOLUME, now + start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(now + start);
+        osc2.start(now + start);
+        osc1.stop(now + start + dur + 0.02);
+        osc2.stop(now + start + dur + 0.02);
+      });
+    } catch (e) {}
+  }
+
+  // Формат суворо ММ:СС (не більше 10:00)
+  function formatTime(sec) {
+    const clamped = Math.min(MAX_SECONDS, Math.max(0, Math.floor(sec)));
+    const m = String(Math.floor(clamped / 60)).padStart(2, '0');
+    const s = String(clamped % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function renderTime() {
+    timerEl.textContent = formatTime(remainingSeconds);
+  }
+
+  function tickTimer() {
+    remainingSeconds = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    renderTime();
+    if (remainingSeconds <= 0) clearInterval(intervalId);
+  }
+
+  // Відлік рахується від кінцевого часу, тому не "пливе",
+  // навіть якщо OBS пригальмовує сховане джерело
+  function startTimer(sec = MAX_SECONDS) {
+    const s = Math.min(MAX_SECONDS, Math.max(0, sec));
+    endAt = Date.now() + s * 1000;
+    widgetEl.classList.remove('hidden');
+    clearInterval(intervalId);
+    tickTimer();
+    intervalId = setInterval(tickTimer, 250);
+  }
+
+  function setFails(n) {
+    fails = n;
+    failsEl.textContent = fails;
+  }
+
+  // Звук Error + тряска плашки + цензурна наліпка
+  function playResetEffects() {
+    playErrorSound();
+
+    widgetEl.classList.remove('triggered');
+    void widgetEl.offsetWidth;
+    widgetEl.classList.add('triggered');
+
+    setTimeout(() => widgetEl.classList.remove('triggered'), 2400);
+  }
+
+  // Для тестової кнопки: сама рахує скиди і повертає таймер на 10:00
+  function triggerReset() {
+    setFails(fails + 1);
+    playResetEffects();
+    startTimer(MAX_SECONDS);
+  }
+
+  function toggleVisible() {
+    widgetEl.classList.toggle('hidden');
+  }
+
+  // Команди від Streamer.bot приходять в адресі джерела після знака #, наприклад:
+  //   #a=start&s=600&f=0&t=1733160000000
+  //   a — дія: start / reset / hide / show
+  //   s — скільки секунд лишилось на момент відправки
+  //   f — лічильник скидів
+  //   t — час відправки (мс), щоб кожна команда була унікальною
+  // Streamer.bot змінює адресу через CPH.ObsSetBrowserSource, WebSocket не потрібен.
+  const FRESH_SECONDS = 8;
+  let lastStamp = null;
+
+  function applyHash(isFirstLoad) {
+    const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const action = p.get('a');
+    if (!action) return;
+
+    const stamp = p.get('t') || '';
+    if (stamp && stamp === lastStamp) return;
+    lastStamp = stamp;
+
+    // Якщо сторінку відкрито заново зі старою командою (наприклад, перезапуск OBS),
+    // віднімаємо від таймера час, що вже минув
+    const sent = Number(stamp);
+    let age = 0;
+    if (isFirstLoad && sent > 0) age = Math.max(0, (Date.now() - sent) / 1000);
+    const fresh = age < FRESH_SECONDS;
+
+    const seconds = parseInt(p.get('s'), 10);
+    const left = (isNaN(seconds) ? MAX_SECONDS : seconds) - age;
+    const f = parseInt(p.get('f'), 10);
+
+    if (action === 'start') {
+      setFails(isNaN(f) ? 0 : f);
+      if (left > 0) startTimer(left); else widgetEl.classList.add('hidden');
+    } else if (action === 'reset') {
+      if (!isNaN(f)) setFails(f);
+      if (fresh) playResetEffects();
+      if (left > 0) startTimer(left); else widgetEl.classList.add('hidden');
+    } else if (action === 'hide') {
+      clearInterval(intervalId);
+      widgetEl.classList.add('hidden');
+    } else if (action === 'show') {
+      widgetEl.classList.remove('hidden');
     }
-}
+  }
+
+  window.addEventListener('hashchange', () => applyHash(false));
+
+  renderTime();
+  applyHash(true);
+</script>
+</body>
+</html>
