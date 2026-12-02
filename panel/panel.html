@@ -46,6 +46,7 @@ dialog input[type=text],dialog input[type=password],dialog textarea{width:100%;p
 .ext{display:flex;gap:8px;margin-left:4px;padding-left:14px;border-left:1px solid var(--line)}
 .link{border:1px solid var(--info);background:#0f2a4a;color:#cfe8ff;border-radius:999px;padding:7px 14px;text-decoration:none;white-space:nowrap}
 .link:hover{background:#17406f;color:#fff}
+.gh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.gh h2{margin:0}.gh .tool{padding:4px 12px;font-size:14px}
 .b.drag,section.drag{opacity:.4}
 .b.over>button:first-child,.add.over{border-color:var(--pink);background:#3b1d6a}
 h2.hd{cursor:grab}h2.hd::before{content:"⠿ ";color:var(--mut)}
@@ -118,6 +119,11 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
   <div class="row" style="justify-content:flex-start;margin-top:4px"><button type="button" id="exp">Експорт у файл</button><button type="button" id="impb">Імпорт з файлу</button><input type="file" id="imp" accept=".json" hidden></div>
   <div class="row"><button value="x" type="button" id="cC">Скасувати</button><button class="go" value="ok">Зберегти</button></div>
 </form></dialog>
+<dialog id="dGrp"><form method="dialog" id="fGrp">
+  <label id="gT">Екшен для всіх кнопок групи</label>
+  <input type="text" id="gA" list="al" placeholder="Обери екшен зі списку">
+  <div class="row"><button value="x" type="button" id="gC">Скасувати</button><button class="go" value="ok">Призначити</button></div>
+</form></dialog>
 <div id="toast"></div>
 
 <script>
@@ -125,14 +131,15 @@ const $=s=>document.querySelector(s), KEY='sbpanel.v1';
 const B=(g,l,a,p,n,f,c)=>({g,l,a:a||'',p:p||'',n:!!n,f:f||'',c:!!c});
 const NEW=[B('Фільм','Оновити фільм','','',false,'*Назва (Original, Рік)\n*Посилання'),
  B('Стрім','Тема і категорія','','',false,'Тема стріму|тема\nКатегорія|категорія')];
+const GOAL_ACT='Донат-ціль: керування';
 const NEWD=[
- B('Донат-ціль','Змінити назву цілі','','{"command":"goal_title"}',false,'*Нова назва цілі'),
- B('Донат-ціль','Змінити суму цілі','','{"command":"goal_target"}',false,'*#Нова сума цілі'),
- B('Донат-ціль','Встановити зібрану суму','','{"command":"goal_current"}',false,'*#Скільки зібрано'),
- B('Донат-ціль','Додати до зібраного','','{"command":"goal_add"}',false,'*#Скільки додати'),
- B('Донат-ціль','Відняти від зібраного','','{"command":"goal_sub"}',false,'*#Скільки відняти'),
- B('Донат-ціль','Змінити QR-код','','{"command":"goal_qr"}',false,'*Посилання для QR-коду'),
- B('Донат-ціль','Скинути зібрану суму','','{"command":"goal_reset"}',false,'',true)];
+ B('Донат-ціль','Змінити назву цілі',GOAL_ACT,'{"command":"goal_title"}',false,'*Нова назва цілі'),
+ B('Донат-ціль','Змінити суму цілі',GOAL_ACT,'{"command":"goal_target"}',false,'*#Нова сума цілі'),
+ B('Донат-ціль','Встановити зібрану суму',GOAL_ACT,'{"command":"goal_current"}',false,'*#Скільки зібрано'),
+ B('Донат-ціль','Додати до зібраного',GOAL_ACT,'{"command":"goal_add"}',false,'*#Скільки додати'),
+ B('Донат-ціль','Відняти від зібраного',GOAL_ACT,'{"command":"goal_sub"}',false,'*#Скільки відняти'),
+ B('Донат-ціль','Змінити QR-код',GOAL_ACT,'{"command":"goal_qr"}',false,'*Посилання для QR-коду'),
+ B('Донат-ціль','Скинути зібрану суму',GOAL_ACT,'{"command":"goal_reset"}',false,'',true)];
 const DEF={host:'127.0.0.1',port:'8080',pw:'',ch:'alonadomik',dock:'',open:true,split:.6,
  site:'https://alonadomik.github.io/',admin:'https://alonadomik.github.io/admin.html',btns:[
  B('Лічильник смертей','+1','','{"command":"!смерть"}'),B('Лічильник смертей','−1','','{"command":"!мінус"}'),
@@ -147,7 +154,8 @@ let S=load(),ws,actions=[],edit=false,state='off',pending={},rid=0,cur=-1,drag=n
 
 function migrate(s){
   if((s.v||0)<3&&Array.isArray(s.btns)&&!s.btns.some(b=>b.g==='Донат-ціль'))s.btns=s.btns.concat(NEWD.map(x=>({...x})));
-  s.v=3;return s}
+  if((s.v||0)<4&&Array.isArray(s.btns))s.btns.forEach(b=>{if(b.g==='Донат-ціль'&&!b.a)b.a=GOAL_ACT});
+  s.v=4;return s}
 function load(){let r={};try{r=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   const s=Object.assign({},DEF,r);
   if(r.btns&&!r.v)s.btns=r.btns.concat(NEW.map(x=>({...x})));
@@ -218,7 +226,8 @@ function render(){
       sec.ondrop=e=>{if(drag&&drag.t==='g'){e.preventDefault();moveGroup(drag.g,g)}};
       grid.ondragover=e=>{if(drag&&drag.t==='b')e.preventDefault()};
       grid.ondrop=e=>{if(drag&&drag.t==='b'){e.preventDefault();moveBtn(drag.b,null,g)}}}
-    sec.append(h,grid);box.append(sec)});
+    if(edit){const bar=document.createElement('div'),gb=document.createElement('button');bar.className='gh';gb.type='button';gb.className='tool';gb.textContent='Екшен для всієї групи';gb.title='Призначити один екшен усім кнопкам цієї групи';gb.onclick=()=>openGrp(g);bar.append(h,gb);sec.append(bar,grid)}else sec.append(h,grid);
+    box.append(sec)});
   if(edit){const a=document.createElement('button');a.className='add';a.style.width='100%';a.textContent='+ нова група';a.onclick=()=>openBtn(B('',''),-1);
     a.ondragover=e=>{if(drag&&drag.t==='g')e.preventDefault()};
     a.ondrop=e=>{if(drag&&drag.t==='g'){e.preventDefault();moveGroup(drag.g,null)}};box.append(a)}
@@ -253,6 +262,12 @@ function moveGroup(g,t){drag=null;if(g===t)return;
   const n=[...new Set(S.btns.map(b=>b.g))],f=n.indexOf(g),o=t===null?-1:n.indexOf(t);
   n.splice(f,1);n.splice(t===null?n.length:n.indexOf(t)+(f<o?1:0),0,g);
   S.btns=n.flatMap(x=>S.btns.filter(b=>b.g===x));save();render()}
+let grpName='';
+function openGrp(g){grpName=g;$('#gT').textContent='Екшен для всіх кнопок групи «'+g+'»';$('#gA').value=(S.btns.find(b=>b.g===g&&b.a)||{}).a||'';$('#dGrp').showModal()}
+$('#gC').onclick=()=>$('#dGrp').close();
+$('#fGrp').onsubmit=e=>{if(e.submitter&&e.submitter.value!=='ok')return;const v=$('#gA').value.trim();
+  if(!v){e.preventDefault();toast('Обери екшен зі списку',1);return}
+  let n=0;S.btns.forEach(b=>{if(b.g===grpName){b.a=v;n++}});save();render();toast('Екшен призначено кнопкам: '+n)};
 function openBtn(b,i){cur=i;$('#bG').value=b.g;$('#bL').value=b.l;$('#bA').value=b.a;$('#bP').value=b.p;$('#bN').checked=b.n;$('#bF').value=b.f||'';$('#bQ').checked=!!b.c;$('#dBtn').showModal()}
 $('#bC').onclick=()=>$('#dBtn').close();
 $('#fBtn').onsubmit=e=>{if(e.submitter&&e.submitter.value!=='ok')return;
