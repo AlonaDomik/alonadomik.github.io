@@ -3171,6 +3171,35 @@ var qrcode = function() {
     renderQR();
   }
 
+  // QR як вектор (SVG-картинка): на відміну від полотна canvas, його не «очищає» OBS чи відеокарта.
+  // Модулі малюємо в цілих клітинках, рядки зливаємо в смуги — без швів і розмиття.
+  function qrSvgDataUri(url, ecc, size, pad, bgFill, defs, fg) {
+    try {
+      if (typeof qrcode !== 'function') return '';
+      const qr = qrcode(0, ecc);
+      qr.addData(url);
+      qr.make();
+      const n = qr.getModuleCount();
+      const p = (pad / (size - pad * 2)) * n;       // поля в клітинках
+      const total = n + p * 2;
+      let d = '';
+      for (let r = 0; r < n; r++) {
+        let c = 0;
+        while (c < n) {
+          if (!qr.isDark(r, c)) { c++; continue; }
+          let e = c;
+          while (e < n && qr.isDark(r, e)) e++;
+          d += 'M' + (p + c).toFixed(4) + ' ' + (p + r).toFixed(4) + 'h' + (e - c) + 'v1h-' + (e - c) + 'z';
+          c = e;
+        }
+      }
+      const t = total.toFixed(4);
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + t + ' ' + t + '" shape-rendering="crispEdges">'
+        + defs + '<rect width="' + t + '" height="' + t + '" fill="' + bgFill + '"/><path fill="' + fg + '" d="' + d + '"/></svg>';
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    } catch { return ''; }
+  }
+
   function renderQR() {
     qrUnderlay.classList.toggle('neon-style', state.qrStyle === 'neon');
     qrBadge.style.display = state.qrBadge ? 'flex' : 'none';
@@ -3184,6 +3213,17 @@ var qrcode = function() {
 
     qrCustomImg.style.display = 'none';
     qrCanvas.style.display = 'block';
+
+    const svgSrc = qrSvgDataUri((state.qrUrl || 'https://donatello.to/AlonaDomik').trim(),
+      state.qrBadge ? 'H' : 'M', 232, 10,
+      state.qrStyle === 'neon' ? '#1c0848' : '#ffffff', '',
+      state.qrStyle === 'neon' ? '#f3e8ff' : '#09090b');
+    if (svgSrc) {
+      qrCanvas.style.display = 'none';
+      qrCustomImg.style.display = 'block';
+      if (qrCustomImg.getAttribute('src') !== svgSrc) qrCustomImg.src = svgSrc;
+      return;
+    }
 
     const ctx = qrCanvas.getContext('2d');
     const size = 232;
@@ -3376,7 +3416,7 @@ var qrcode = function() {
       return true;
     } catch { return false; }
   }
-  setInterval(() => { if (qrLooksBroken()) renderQR(); }, 15000);
+  setInterval(() => { if (qrLooksBroken()) { qrCustomImg.removeAttribute('src'); renderQR(); } }, 15000);
 
   function connectWS() {
     clearTimeout(reconnectTimer);
