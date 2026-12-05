@@ -1023,17 +1023,45 @@
     } catch {}
     return true;
   }
+  // Не застосовуємо старіші дані поверх новіших: після перезавантаження сторінки в посиланні лежить старий знімок,
+  // а свіжіший стан уже збережено в localStorage.
+  function isFresh(p) {
+    if (!p || !p.t) return true;
+    try {
+      const k = STORAGE_KEY + '_lastt';
+      const last = Number(localStorage.getItem(k) || 0);
+      if (p.t < last && last - p.t < 86400000) return false;
+      localStorage.setItem(k, String(p.t));
+    } catch {}
+    return true;
+  }
+  let lastIntakeKey = '';
+  function intake(p) {
+    if (!p || typeof p !== 'object' || !isFresh(p)) return;
+    // Регулярна пересилка без змін нічого не перемальовує (щоб не збивати анімації)
+    const key = [p.title, p.current, p.target, p.currency, p.qrUrl].join('|');
+    if (key === lastIntakeKey && !p.isDonation) return;
+    lastIntakeKey = key;
+    p.type = 'ALONA_GOAL_UPDATE';
+    applyBroadcast(p);
+  }
   function hashIntake() {
     try {
       const m = decodeURIComponent(location.hash).match(/d=([^&]+)/);
       if (!m) return;
       const b = m[1].replace(/-/g, '+').replace(/_/g, '/');
-      const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
-      p.type = 'ALONA_GOAL_UPDATE';
-      applyBroadcast(p);
+      intake(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0)))));
     } catch {}
   }
   window.addEventListener('hashchange', hashIntake);
+  // Дані без перезавантаження віджета: Streamer.bot шле подію через OBS (obs-browser, vendor-запит emit_event)
+  window.addEventListener('alona-goal', e => {
+    try {
+      let d = e.detail;
+      if (typeof d === 'string') d = JSON.parse(d);
+      intake(d);
+    } catch {}
+  });
 
   function connectWS() {
     clearTimeout(reconnectTimer);
