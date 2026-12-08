@@ -107,6 +107,8 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
 .fr.done .tm{color:var(--ora);font-weight:700;font-size:14px}.fr.done{background:#3a1e0e33}
 .x2{flex:none;border:1px solid var(--line);background:#120719;color:var(--mut);border-radius:8px;width:28px;height:28px;cursor:pointer}.x2:hover{color:var(--tx);border-color:var(--bad)}
 .pmut{color:var(--mut);font-size:13px;padding:6px 0}
+.fr.ev{cursor:pointer}.fr.old{opacity:.55}.fr.ev:hover{background:#ffffff08}
+.sep{color:var(--mut);font-size:12px;padding:8px 0 2px;border-top:1px dashed var(--line);margin-top:4px}
 #tNt{display:flex}
 #notes{flex:1;width:100%;min-height:100px;resize:none;border:1px solid var(--line);border-radius:8px;background:#120719;color:var(--tx);font:inherit;font-size:14px;padding:8px 10px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -134,7 +136,7 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
 <div id="side">
 <div class="hd v" id="h1" role="separator" aria-orientation="vertical" title="Тягни, щоб змінити ширину. Подвійний клік скидає розмір."></div>
 <aside id="cCol">
-  <div class="pane" id="pChat"><div class="ph"><span>Чат</span><a id="oChat" target="_blank" rel="noopener">окремо ↗</a></div><div class="pb"><div class="note" id="nChat" hidden></div><iframe id="fChat" title="Чат Twitch"></iframe></div></div>
+  <div class="pane" id="pChat"><div class="ph"><span>Чат</span><a id="oChat" target="_blank" rel="noopener" title="Відкрити чат у вікні Twitch: там можна писати, навіть якщо вбудований чат не пускає">писати у вікні ↗</a></div><div class="pb"><div class="note" id="nChat" hidden></div><iframe id="fChat" title="Чат Twitch"></iframe></div></div>
 </aside>
 <div class="hd v" id="h2" role="separator" aria-orientation="vertical" title="Тягни, щоб змінити ширину. Подвійний клік скидає розмір."></div>
 <aside id="rCol">
@@ -244,7 +246,7 @@ function connect(){
   };
   ws.onclose=()=>{setState('off');connect.t=setTimeout(connect,3000)};
 }
-function ready(){setState('on');send({request:'GetActions',id:'acts'});subscribeAll();fetchG()}
+function ready(){listenSince=Date.now();setState('on');send({request:'GetActions',id:'acts'});subscribeAll();fetchG()}
 
 function fields(b){return(b.f||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{let q=false,n=false;while(l[0]==='*'||l[0]==='#'){if(l[0]==='*')q=true;else n=true;l=l.slice(1)}const[p,r]=l.split('|');return{req:q,num:n,ph:p.trim(),pre:(r||'').trim()}})}
 function disarm(w){clearTimeout(w._t);delete w.dataset.arm;w.classList.remove('arm');const t=w.firstChild;if(t&&t.dataset.l){t.textContent=t.dataset.l;delete t.dataset.l}}
@@ -378,11 +380,11 @@ try{const r=JSON.parse(localStorage.getItem(MK)||'{}');if(r&&typeof r==='object'
 if(!Array.isArray(mid.feed))mid.feed=[];if(typeof mid.notes!=='string')mid.notes='';if(!['ev','nt','tm'].includes(mid.tab))mid.tab='ev';
 mid.timers=(Array.isArray(mid.timers)?mid.timers:[]).filter(t=>t&&t.end>Date.now()-36e5);
 const saveMid=()=>{try{localStorage.setItem(MK,JSON.stringify(mid))}catch(e){}};
-let G={p:{},n:{},t:0},obs=null,subFail=[];
+let G={p:{},n:{},t:0},obs=null,subFail=[],listenSince=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pl=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b===1?f[0]:b>1&&b<5?f[1]:f[2]};
 const fmt=x=>Number(x).toLocaleString('uk-UA',{maximumFractionDigits:2});
-const nm=u=>!u?'':typeof u==='string'?u:(u.name||u.displayName||u.display_name||u.login||u.userName||'');
+const nm=u=>!u?'':typeof u==='string'?u:(u.name||u.display||u.displayName||u.display_name||u.login||u.userName||'');
 /* Відповідь GetGlobals розбираємо терпимо: об’єкт {ім’я:{value}}, {ім’я:значення} або масив [{name,value}] */
 function parseGlobals(m){
   const out={};if(m.status&&m.status!=='ok')return out;
@@ -398,7 +400,10 @@ function vars(){const n=[...new Set([...Object.keys(G.p),...Object.keys(G.n)])].
 const NOALERT=['','0','false','no','off','none','null','ні','нема','немає','неактивна','inactive','clear'];
 function rChips(){
   const sb={on:['ok','Streamer.bot'],wait:['','Streamer.bot: підключення…'],off:['bad','Streamer.bot: немає зв’язку'],auth:['warn','Streamer.bot: потрібен пароль']}[state],c=[[sb[0],sb[1],'']];
-  c.push([obs==null?'':obs?'ok':'bad',obs==null?'OBS: ?':obs?'OBS':'OBS: немає зв’язку',obs==null?'Стан OBS стане видно, щойно він підключиться чи відключиться: Streamer.bot надсилає лише такі події.':'']);
+  /* OBS: точний стан із екшена «Пульт: стан OBS» (змінна panel_obs = "1;секунди"), інакше з подій Streamer.bot; поки невідомо — чіпа немає */
+  let ob=obs;const po=str(gv('panel_obs')).split(';');
+  if(po[0]==='1'||po[0]==='0'){const age=po[1]?Date.now()/1000-parseFloat(po[1]):0;if(!(age>90))ob=po[0]==='1'}
+  if(ob!=null)c.push([ob?'ok':'bad',ob?'OBS':'OBS: немає зв’язку',ob?'':'Streamer.bot не бачить OBS: оверлеї на стрімі (донат-ціль, лічильник, сповіщення) не оновлюватимуться.']);
   if(S.alertVar){const raw=gv(S.alertVar);
     if(raw==null)c.push(['',G.t?'Тривога: ?':'Тривога: …',G.t?'Змінну «'+S.alertVar+'» не знайдено у Streamer.bot':'']);
     else{const on=!NOALERT.includes(str(raw).toLowerCase());c.push([on?'bad':'ok',on?'Тривога: є':'Тривоги немає','Значення змінної «'+S.alertVar+'»: '+str(raw)])}}
@@ -414,34 +419,51 @@ function rCards(){
   const dc=gnum('deaths_count'),dg=str(gv('deaths_game')),game={arc:'ARC Raiders',fn:'Fortnite'}[dg.toLowerCase()]||dg;
   $('#cards').innerHTML='<div class="card g'+st+'">'+g+'</div><div class="card d'+st+'"><small>Лічильник смертей</small><b class="big">'+(dc==null?'—':fmt(dc))+(game?' <span class="gm">'+esc(game)+'</span>':'')+'</b></div>'}
 function ago(t){const s=(Date.now()-t)/1000;if(s<45)return'щойно';const m=Math.round(s/60);if(m<60)return m+' хв';const h=Math.floor(m/60);if(h<24)return h+' год';return new Date(t).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})}
+const hm=t=>new Date(t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
 function rFeed(){
-  let h=mid.feed.map(e=>'<div class="fr" title="'+esc(e.r||'')+'"><span class="ic">'+esc(e.i)+'</span><span class="tx">'+esc(e.x)+'</span><span class="tm">'+ago(e.t)+'</span></div>').join('');
-  if(!h)h='<div class="pmut">'+(state==='on'?'Подій поки немає. Нові з’являться тут, поки пульт відкритий.':'Немає зв’язку зі Streamer.bot: нові події не надходять.')+'</div>';
+  const row=(e,i)=>'<div class="fr ev'+(Date.now()-e.t>864e5?' old':'')+'" data-i="'+i+'" title="'+esc((e.r?'Клік копіює технічні дані події.\n':'')+(e.r||''))+'"><span class="ic">'+esc(e.i)+'</span><span class="tx">'+esc(e.x)+'</span><span class="tm">'+ago(e.t)+'</span></div>';
+  const live=state==='on'&&listenSince;let h='',sep=false;
+  mid.feed.forEach((e,i)=>{
+    if(live&&!sep&&e.t<listenSince){sep=true;if(i===0)h+='<div class="pmut">Після підключення о '+hm(listenSince)+' нових подій ще не було.</div>';h+='<div class="sep">Раніше, до підключення (збережено в цьому браузері)</div>'}
+    h+=row(e,i)});
+  if(live&&!sep)h=(mid.feed.length?'':'<div class="pmut">Після підключення о '+hm(listenSince)+' нових подій ще не було. Події, що сталися раніше, пульт не бачить: вони приходять лише поки він відкритий.</div>')+h;
+  if(!live&&!h)h='<div class="pmut">Немає зв’язку зі Streamer.bot: нові події не надходять.</div>';
   if(subFail.length)h+='<div class="pmut">Не вдалося підписатись на: '+esc(subFail.join(', '))+'</div>';
   $('#feed').innerHTML=h}
 function rMid(){rChips();rCards();rFeed()}
 const SUBS={Twitch:['Follow','Sub','ReSub','GiftSub','GiftBomb','Cheer','Raid','HypeTrainStart','HypeTrainEnd','RewardRedemption'],Obs:['Connected','Disconnected'],General:['Custom']};
 /* кожна подія окремим запитом: якщо Streamer.bot не знає якоїсь назви, решта все одно працюють */
 function subscribeAll(){Object.keys(SUBS).forEach(s=>SUBS[s].forEach(t=>send({request:'Subscribe',id:'sub:'+s+'.'+t,events:{[s]:[t]}})))}
+/* ім’я того, хто зробив подію: спершу відомі поля, потім будь-який об’єкт з name/login; власний канал пропускаємо */
+const NOUSER=/^(broadcaster|toBroadcaster|to_broadcaster|reward|recipient|cheerEmotes|emotes|sharedChat|badges|message)/i;
+function whoFrom(d){
+  const own=[nm(d.broadcaster),d.broadcaster&&d.broadcaster.login].filter(Boolean).map(x=>String(x).toLowerCase());
+  const ok=v=>typeof v==='string'&&v&&!own.includes(v.toLowerCase());
+  const pick=o=>{if(typeof o==='string')return ok(o)?o:'';if(!o||typeof o!=='object')return'';return[o.name,o.display,o.displayName,o.display_name,o.login,o.userName,o.user_name].find(ok)||''};
+  for(const k of['user','targetUser','fromUser','gifter','raider','from','fromBroadcaster','sourceUser']){const n=pick(d[k]);if(n)return n}
+  for(const k of['userName','user_name','user_login','userLogin','displayName','from_broadcaster_user_name','from_broadcaster_user_login','fromBroadcasterUserName','fromUserName']){if(ok(d[k]))return d[k]}
+  for(const k of Object.keys(d)){if(NOUSER.test(k))continue;const n=pick(d[k]);if(n)return n}
+  return''}
 function onEvent(m){
-  const k=m.event.source+'.'+m.event.type,d=(m.data&&typeof m.data==='object')?m.data:{},n=nm(d.user)||nm(d.fromUser)||nm(d.gifter)||d.userName||d.user_name||'Хтось',an=d.anonymous?'Анонім':n;let r=null;
+  const k=m.event.source+'.'+m.event.type,d=(m.data&&typeof m.data==='object')?m.data:{},n=whoFrom(d),an=d.anonymous?'Анонім':n,j=(...a)=>a.filter(Boolean).join(' · ');let r=null;
   if(k==='Obs.Connected'){obs=true;rChips();r=['🟢','OBS підключено']}
   else if(k==='Obs.Disconnected'){obs=false;rChips();r=['🔴','OBS відключено']}
-  else if(k==='Twitch.Follow')r=['💜','Новий фоловер · '+n];
-  else if(k==='Twitch.Sub')r=['🎁','Підписка · '+n];
-  else if(k==='Twitch.ReSub'){const c=d.cumulativeMonths||d.cumulative||d.months;r=['🎁','Продовжив підписку · '+n+(c?' · '+c+' міс.':'')]}
-  else if(k==='Twitch.GiftSub'){const rc=nm(d.recipient)||nm(d.recipientUser)||d.recipientUserName||'';r=['🎁','Подарована підписка · '+an+(rc?' → '+rc:'')]}
-  else if(k==='Twitch.GiftBomb'){const c=d.gifts||d.total||d.totalGifts||d.count;r=['🎁','Пакет підписок · '+an+(c?' · '+c:'')]}
-  else if(k==='Twitch.Cheer'){r=['✨','Cheer · '+an+(d.bits?' · '+d.bits+' бітс':'')]}
-  else if(k==='Twitch.Raid'){const v=d.viewerCount||d.viewers;r=['🚀','Рейд · '+n+(v?' · '+v+' '+pl(+v,['глядач','глядачі','глядачів']):'')]}
+  else if(k==='Twitch.Follow')r=['💜',j('Новий фоловер',n)];
+  else if(k==='Twitch.Sub')r=['🎁',j('Підписка',n)];
+  else if(k==='Twitch.ReSub'){const c=d.cumulativeMonths||d.cumulative||d.months||d.duration_months;r=['🎁',j('Продовжив підписку',n,c?c+' міс.':'')]}
+  else if(k==='Twitch.GiftSub'){const rc=pickRec(d);r=['🎁',j('Подарована підписка',an)+(rc?' → '+rc:'')]}
+  else if(k==='Twitch.GiftBomb'){const c=d.gifts||d.total||d.totalGifts||d.count;r=['🎁',j('Пакет підписок',an,c)]}
+  else if(k==='Twitch.Cheer'){r=['✨',j('Cheer',an,d.bits?d.bits+' бітс':'')]}
+  else if(k==='Twitch.Raid'){const v=d.viewerCount||d.viewers;r=['🚀',j('Рейд',n,v?v+' '+pl(+v,['глядач','глядачі','глядачів']):'')]}
   else if(k==='Twitch.HypeTrainStart')r=['🔥','Хайп-трейн почався'];
   else if(k==='Twitch.HypeTrainEnd')r=['🔥','Хайп-трейн завершився'+(d.level?' · рівень '+d.level:'')];
-  else if(k==='Twitch.RewardRedemption'){const t=(d.reward&&(d.reward.title||d.reward.name))||d.rewardTitle||'';r=['⭐','Нагорода'+(t?': '+t:'')+' · '+n]}
+  else if(k==='Twitch.RewardRedemption'){const t=(d.reward&&(d.reward.title||d.reward.name))||d.rewardTitle||'';r=['⭐',j('Нагорода'+(t?': '+t:''),n)]}
   else if(k==='General.Custom'&&d.panel&&d.text)r=[String(d.icon||'📣'),String(d.text)];
   if(!r)return;
   const now=Date.now(),l=mid.feed[0];if(l&&l.i===r[0]&&l.x===r[1]&&now-l.t<1500)return;
-  mid.feed.unshift({t:now,i:r[0],x:r[1],r:JSON.stringify({event:m.event,data:m.data},null,1).slice(0,1200)});
+  mid.feed.unshift({t:now,i:r[0],x:r[1],r:JSON.stringify({event:m.event,data:m.data},null,1).slice(0,1500)});
   mid.feed.length=Math.min(mid.feed.length,30);saveMid();rFeed()}
+const pickRec=d=>{const o=d.recipient||d.recipientUser;if(typeof o==='string')return o;return o&&typeof o==='object'?(o.name||o.display||o.login||''):(d.recipientUserName||'')};
 const fmtT=ms=>{if(ms<=0)return'час вийшов';const s=Math.ceil(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=v=>String(v).padStart(2,'0');return(h?h+':':'')+p(m)+':'+p(x)};
 function badge(){const run=mid.timers.filter(t=>t.end>Date.now()).length,ex=mid.timers.length-run,b=$('#mTabs [data-t=tm]');b.textContent='Таймери'+(run?' ('+run+')':'');b.classList.toggle('hot',ex>0&&mid.tab!=='tm')}
 function rTimers(){
@@ -459,6 +481,8 @@ function midInit(){
   const nt=$('#notes');nt.value=mid.notes;let tm;
   const sv=()=>{clearTimeout(tm);mid.notes=nt.value;saveMid()};
   nt.oninput=()=>{clearTimeout(tm);tm=setTimeout(sv,300)};nt.onblur=sv;addEventListener('pagehide',sv);
+  $('#feed').onclick=e=>{const r=e.target.closest('.fr.ev');if(!r)return;const x=mid.feed[+r.dataset.i];if(x&&x.r&&navigator.clipboard)navigator.clipboard.writeText(x.r).then(()=>toast('Технічні дані події скопійовано'),()=>{})};
+  $('#oChat').onclick=e=>{e.preventDefault();window.open($('#oChat').href,'sbchat','popup=yes,width=440,height=820')};
   $('#mTabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)};
   $('#tmList').onclick=e=>{const x=e.target.dataset.x;if(x){mid.timers=mid.timers.filter(t=>String(t.id)!==x);saveMid();rTimers()}};
   tab(mid.tab);rMid();rTimers();
