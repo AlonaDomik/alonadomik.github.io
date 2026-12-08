@@ -108,6 +108,10 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
 .x2{flex:none;border:1px solid var(--line);background:#120719;color:var(--mut);border-radius:8px;width:28px;height:28px;cursor:pointer}.x2:hover{color:var(--tx);border-color:var(--bad)}
 .pmut{color:var(--mut);font-size:13px;padding:6px 0}
 .fr.ev{cursor:pointer}.fr.old{opacity:.55}.fr.ev:hover{background:#ffffff08}
+#pChat{position:relative}
+.sb{flex:none;display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:#0d0513}
+.sb input,.sb select,.sb button{font:inherit;font-size:14px;color:var(--tx);background:#120719;border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
+.sb input{flex:1}.sb button{cursor:pointer;background:#34185a;border-color:var(--vio)}.sb button:hover{background:#4a2480}
 .sep{color:var(--mut);font-size:12px;padding:8px 0 2px;border-top:1px dashed var(--line);margin-top:4px}
 #tNt{display:flex}
 #notes{flex:1;width:100%;min-height:100px;resize:none;border:1px solid var(--line);border-radius:8px;background:#120719;color:var(--tx);font:inherit;font-size:14px;padding:8px 10px}
@@ -136,7 +140,8 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
 <div id="side">
 <div class="hd v" id="h1" role="separator" aria-orientation="vertical" title="Тягни, щоб змінити ширину. Подвійний клік скидає розмір."></div>
 <aside id="cCol">
-  <div class="pane" id="pChat"><div class="ph"><span>Чат</span><a id="oChat" target="_blank" rel="noopener" title="Відкрити чат у вікні Twitch: там можна писати, навіть якщо вбудований чат не пускає">писати у вікні ↗</a></div><div class="pb"><div class="note" id="nChat" hidden></div><iframe id="fChat" title="Чат Twitch"></iframe></div></div>
+  <div class="pane" id="pChat"><div class="ph"><span>Чат</span><a id="oChat" target="_blank" rel="noopener" title="Відкрити чат у вікні Twitch: там можна писати, навіть якщо вбудований чат не пускає">писати у вікні ↗</a></div><div class="pb"><div class="note" id="nChat" hidden></div><iframe id="fChat" title="Чат Twitch"></iframe></div>
+    <form class="sb" id="sendBar" autocomplete="off"><input type="text" id="sendTx" maxlength="480" placeholder="Написати в чат через Streamer.bot…" aria-label="Повідомлення в чат"><select id="sendAs" aria-label="Від кого"><option value="me">від мене</option><option value="bot">від бота</option></select><button type="submit" title="Надіслати повідомлення в чат через Streamer.bot">Надіслати</button></form></div>
 </aside>
 <div class="hd v" id="h2" role="separator" aria-orientation="vertical" title="Тягни, щоб змінити ширину. Подвійний клік скидає розмір."></div>
 <aside id="rCol">
@@ -189,7 +194,7 @@ const $=s=>document.querySelector(s), KEY='sbpanel.v1';
 const B=(g,l,a,p,n,f,c)=>({g,l,a:a||'',p:p||'',n:!!n,f:f||'',c:!!c});
 const NEW=[B('Фільм','Оновити фільм','','',false,'*Назва (Original, Рік)\n*Посилання'),
  B('Стрім','Тема і категорія','','',false,'Тема стріму|тема\nКатегорія|категорія')];
-const GOAL_ACT='Донат-ціль: керування';
+const GOAL_ACT='Донат-ціль: керування',CHAT_ACT='Пульт: написати в чат';
 const NEWD=[
  B('Донат-ціль','Змінити назву цілі',GOAL_ACT,'{"command":"goal_title"}',false,'*Нова назва цілі'),
  B('Донат-ціль','Змінити суму цілі',GOAL_ACT,'{"command":"goal_target"}',false,'*#Нова сума цілі'),
@@ -198,7 +203,7 @@ const NEWD=[
  B('Донат-ціль','Відняти від зібраного',GOAL_ACT,'{"command":"goal_sub"}',false,'*#Скільки відняти'),
  B('Донат-ціль','Змінити QR-код',GOAL_ACT,'{"command":"goal_qr"}',false,'*Посилання для QR-коду'),
  B('Донат-ціль','Скинути зібрану суму',GOAL_ACT,'{"command":"goal_reset"}',false,'',true)];
-const DEF={host:'127.0.0.1',port:'8080',pw:'',ch:'alonadomik',dock:'',open:true,split:.6,alertVar:'',
+const DEF={host:'127.0.0.1',port:'8080',pw:'',ch:'alonadomik',dock:'',open:true,split:.6,alertVar:'',chatAs:'me',
  site:'https://alonadomik.github.io/',admin:'https://alonadomik.github.io/admin.html',btns:[
  B('Лічильник смертей','+1','','{"command":"!смерть"}'),B('Лічильник смертей','−1','','{"command":"!мінус"}'),
  B('Лічильник смертей','Скинути','','{"command":"!скинути"}'),
@@ -477,7 +482,16 @@ function tick(){
 function addTimer(l,min){mid.timers=mid.timers.filter(t=>t.l!==l);mid.timers.push({id:Date.now()+Math.floor(Math.random()*1e3),l,end:Date.now()+min*6e4});saveMid();rTimers()}
 function timerFrom(b,args){if(!/таймер/i.test(b.g))return;const m=parseFloat(String(args.input0!=null?args.input0:(args.rawInput||'')).replace(',','.'));if(m>0&&m<=1440)addTimer('Таймер '+fmt(m)+' хв',m)}
 function tab(t){mid.tab=t;saveMid();[['ev','#tEv'],['nt','#tNt'],['tm','#tTm']].forEach(x=>$(x[1]).hidden=x[0]!==t);document.querySelectorAll('#mTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));badge()}
+function sendChat(){
+  const t=$('#sendTx').value.trim();if(!t)return;
+  if(state!=='on'){toast('Немає зв’язку зі Streamer.bot',1);return}
+  if(actions.length&&!actions.includes(CHAT_ACT)){toast('У Streamer.bot немає екшена «'+CHAT_ACT+'»: створи його з файлу panel-chat.cs',1);return}
+  const id='r'+(++rid);
+  pending[id]=m=>{if(m.status==='ok')$('#sendTx').value='';else toast(m.error||'Streamer.bot не надіслав повідомлення',1)};
+  send({request:'DoAction',action:{name:CHAT_ACT},args:{rawInput:t,asBot:$('#sendAs').value==='bot'?'1':'0'},id})}
 function midInit(){
+  $('#sendAs').value=S.chatAs==='bot'?'bot':'me';$('#sendAs').onchange=()=>{S.chatAs=$('#sendAs').value;save()};
+  $('#sendBar').onsubmit=e=>{e.preventDefault();sendChat()};
   const nt=$('#notes');nt.value=mid.notes;let tm;
   const sv=()=>{clearTimeout(tm);mid.notes=nt.value;saveMid()};
   nt.oninput=()=>{clearTimeout(tm);tm=setTimeout(sv,300)};nt.onblur=sv;addEventListener('pagehide',sv);
