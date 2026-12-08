@@ -485,6 +485,8 @@ function midInit(){
   $('#oChat').onclick=e=>{e.preventDefault();window.open($('#oChat').href,'sbchat','popup=yes,width=440,height=820')};
   $('#mTabs').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)};
   $('#tmList').onclick=e=>{const x=e.target.dataset.x;if(x){mid.timers=mid.timers.filter(t=>String(t.id)!==x);saveMid();rTimers()}};
+  /* старі рядки з заглушкою «Хтось»: пробуємо дістати ім’я зі збережених технічних даних, інакше прибираємо заглушку */
+  let fx=false;mid.feed.forEach(e=>{if(typeof e.x==='string'&&e.x.indexOf('Хтось')>=0){let nn='';try{nn=whoFrom((JSON.parse(e.r).data)||{})}catch(_){}e.x=e.x.replace(' · Хтось',nn?' · '+nn:'').replace('Хтось',nn);fx=true}});if(fx)saveMid();
   tab(mid.tab);rMid();rTimers();
   setInterval(tick,1000);setInterval(rFeed,3e4);setInterval(()=>{if(state==='on'&&!document.hidden)fetchG()},15e3);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();rFeed();fetchG()}})}
