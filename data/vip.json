@@ -2,7 +2,8 @@
   "vip": [
     {
       "n": "AniYri",
-      "type": "perm"
+      "type": "temp",
+      "until": "2027-01-01"
     },
     {
       "n": "boogie_banana",
