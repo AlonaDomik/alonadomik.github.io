@@ -18,7 +18,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -36,12 +35,13 @@ public class CPHInline
     {
         string cmd = Arg("command", "status").Trim().ToLowerInvariant();
         string name = Arg("name", "").Trim();
-        List<string> audio = Arg("audio", "")
-            .Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(x => x.Trim())
-            .Where(x => x.Length > 0)
-            .Distinct()
-            .ToList();
+        // Перелік звукових джерел від пульта: без пробілів і повторів (без System.Linq, його в Streamer.bot може не бути).
+        List<string> audio = new List<string>();
+        foreach (string part in Arg("audio", "").Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string t = part.Trim();
+            if (t.Length > 0 && !audio.Contains(t)) audio.Add(t);
+        }
 
         // Повзунок гучності: швидка гілка, без збирання всього стану.
         if (cmd == "volume")
