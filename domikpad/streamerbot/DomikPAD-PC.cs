@@ -4,6 +4,12 @@
 // додай підекшен  Core → C# → Execute C# Code,  встав увесь цей код, натисни «Save and Compile».
 // Тригери не потрібні: екшен запускає лише DomikPAD, і лише поки на телефоні відкрита сторінка «ПК».
 //
+// ВАЖЛИВО: потрібне посилання на System.dll. У вікні C# відкрий внизу вкладку References, натисни правою кнопкою
+// у білому полі → Add reference from file... → вкажи файл
+//     C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.dll
+// (якщо його там немає, спробуй C:\Windows\Microsoft.NET\Framework\v4.0.30319\System.dll), потім Save and Compile.
+// Без цього компілятор не знає лічильників продуктивності (PerformanceCounter).
+//
 // Звідки дані (так само, як у Диспетчері задач Windows, без стороніх програм і драйверів):
 //   процесор    — лічильник Windows «Processor Information»
 //   пам'ять     — системний виклик GlobalMemoryStatusEx
