@@ -1035,9 +1035,14 @@ async function wake(on) {
   } catch (e) {}
 }
 $('#bAwake').onclick = () => { S.awake = !S.awake; save(); $('#bAwake').classList.toggle('act', S.awake); wake(S.awake); toast(S.awake ? 'Екран не гасне' : 'Екран гаситиметься як завжди'); };
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if (standalone || !document.documentElement.requestFullscreen) $('#bFs').hidden = true;
-$('#bFs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
+// ⛶ ховає рядок стану й адресний рядок одним дотиком; не потрібна, лише коли додаток і так відкрито на весь екран.
+if (matchMedia('(display-mode: fullscreen)').matches || !document.documentElement.requestFullscreen) $('#bFs').hidden = true;
+$('#bFs').onclick = () => {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else { const r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => toast('Цей браузер не дозволяє повний екран. Відкрий пульт у Chrome', 1)); }
+  } catch (e) {}
+};
 
 // Гортання сторінок свайпом убік (не на повзунках, полях і в діалогах).
 let sx = 0, sy = 0, sOk = false;
