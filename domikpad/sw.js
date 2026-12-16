@@ -1,6 +1,6 @@
 /* DomikPAD: оболонка програми доступна й без інтернету (потрібна лише домашня мережа до Streamer.bot).
    Спершу мережа, щоб нова версія сторінки доходила одразу; кеш — запасний варіант. */
-const V = 'domikpad-v2';
+const V = 'domikpad-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

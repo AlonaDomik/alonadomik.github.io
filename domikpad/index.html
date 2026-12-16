@@ -54,11 +54,8 @@ main{padding:12px 12px calc(40px + env(safe-area-inset-bottom));max-width:720px;
 .card .gm{font-size:12px;color:var(--mut);font-weight:500}
 .card.stale{opacity:.55}
 .card .sub{margin-top:2px;min-height:17px}
-.card.hot{border-color:var(--bad)}
 .pk{font-size:13px;color:var(--pink)}
 .bar{height:6px;border-radius:6px;background:#120719;margin-top:8px;overflow:hidden}.bar div{height:100%;background:linear-gradient(90deg,var(--vio),var(--pink));border-radius:6px}
-.spark{display:block;width:100%;height:34px;margin-top:6px;color:var(--vio);overflow:visible}
-.card.hot .spark{color:var(--bad)}
 .sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .sc{background:#120719;border-radius:10px;padding:8px 10px;min-width:0}
 .sc b{font-size:16px;margin-top:1px}
@@ -165,8 +162,6 @@ code{background:#120719;padding:1px 5px;border-radius:6px;font-size:13px;word-br
   <label class="chk"><input type="checkbox" id="sF"> Показувати сцени в зворотному порядку</label>
   <label for="sO">Назва екшена OBS у Streamer.bot</label>
   <input type="text" id="sO" autocomplete="off" placeholder="DomikPAD: OBS">
-  <label for="sC">Назва екшена показників ПК у Streamer.bot</label>
-  <input type="text" id="sC" autocomplete="off" placeholder="DomikPAD: ПК">
   <div class="btns">
     <button type="submit" class="pri">Зберегти</button>
     <button type="button" id="sClose">Закрити</button>
@@ -179,10 +174,10 @@ code{background:#120719;padding:1px 5px;border-radius:6px;font-size:13px;word-br
     <summary>Як підключити</summary>
     <ol>
       <li>Телефон і ПК зі Streamer.bot у одній домашній Wi-Fi мережі.</li>
-      <li>Streamer.bot → Servers/Clients → WebSocket Server: Address — IP цього ПК (не 127.0.0.1), потім Start Server. Увімкни автентифікацію з паролем.</li>
+      <li>Streamer.bot → Servers/Clients → WebSocket Server: Address — 0.0.0.0 (або IP цього ПК, не 127.0.0.1), потім Start Server. Якщо можна, увімкни автентифікацію з паролем.</li>
       <li>Тут введи ту саму IP-адресу, порт і пароль, натисни «Зберегти».</li>
       <li>Chrome один раз спитає дозвіл на доступ до локальної мережі: натисни «Дозволити».</li>
-      <li>Для OBS створи у Streamer.bot екшен «DomikPAD: OBS» з файлу <code>domikpad/streamerbot/DomikPAD-OBS.cs</code>, для показників ПК окремий екшен «DomikPAD: ПК» з файлу <code>DomikPAD-PC.cs</code>.</li>
+      <li>Для OBS створи у Streamer.bot екшен «DomikPAD: OBS» з файлу <code>domikpad/streamerbot/DomikPAD-OBS.cs</code>.</li>
     </ol>
   </details>
 </form></dialog>
@@ -239,7 +234,7 @@ code{background:#120719;padding:1px 5px;border-radius:6px;font-size:13px;word-br
     <button type="button" id="ioRep" class="bad">Імпорт: замінити</button>
     <button type="button" id="ioClose">Закрити</button>
   </div>
-  <p class="hint">«Замінити» для масиву кнопок прибирає лише сторінки з кнопками, а сторінки OBS і ПК лишаються. Для коду розкладки замінюється все.</p>
+  <p class="hint">«Замінити» для масиву кнопок прибирає лише сторінки з кнопками, а сторінки OBS лишаються. Для коду розкладки замінюється все.</p>
   <details>
     <summary>Перенести кнопки з panel.html</summary>
     <ol>
@@ -265,14 +260,12 @@ const KINDS = {
   stats:  { n: 'Стан ефіру', w: 2 },
   scenes: { n: 'Сцени OBS', w: 2 },
   audio:  { n: 'Звук OBS', w: 2 },
-  cpu:    { n: 'Процесор', w: 1 },
-  ram:    { n: 'Пам’ять', w: 1 },
-  gpu:    { n: 'Відеокарта', w: 2 },
   goal:   { n: 'Донат-ціль', w: 2 },
   deaths: { n: 'Лічильник смертей', w: 2 },
   btn:    { n: 'Кнопка (екшен Streamer.bot)', w: 1 }
 };
-const SYS = ['live', 'rec', 'stats', 'scenes', 'audio', 'cpu', 'ram', 'gpu'];
+const SYS = ['live', 'rec', 'stats', 'scenes', 'audio'];
+const GONE = { cpu: 1, ram: 1, gpu: 1 }; // плитки показників ПК прибрано: у збережених розкладках їх пропускаємо
 
 /* ---------- кнопки, сторінки ---------- */
 const B = (g, l, a, p, n, f, c) => ({ g, l, a: a || '', p: p || '', n: !!n, f: f || '', c: !!c });
@@ -319,8 +312,7 @@ function pagesFromBtns(btns) {
 }
 function defPages(btns) {
   return [
-    { id: uid(), name: 'Ефір', tiles: [mkTile('live'), mkTile('rec'), mkTile('stats'), mkTile('scenes'), mkTile('audio')] },
-    { id: uid(), name: 'ПК', tiles: [mkTile('cpu'), mkTile('ram'), mkTile('gpu')] }
+    { id: uid(), name: 'Ефір', tiles: [mkTile('live'), mkTile('rec'), mkTile('stats'), mkTile('scenes'), mkTile('audio')] }
   ].concat(pagesFromBtns(btns || defBtns()));
 }
 function cleanTile(t, keepId) {
@@ -337,12 +329,14 @@ function cleanPage(p, keepId) {
   if (!p || typeof p !== 'object') return null;
   const name = typeof p.name === 'string' ? p.name.trim().slice(0, 40) : '';
   if (!name) return null;
-  return { id: keepId && typeof p.id === 'string' && p.id ? p.id : uid(), name, tiles: (Array.isArray(p.tiles) ? p.tiles : []).map(t => cleanTile(t, keepId)).filter(Boolean) };
+  const raw = Array.isArray(p.tiles) ? p.tiles : [];
+  if (raw.length && raw.every(t => t && GONE[t.k])) return null; // стара сторінка «ПК» зникає разом із плитками
+  return { id: keepId && typeof p.id === 'string' && p.id ? p.id : uid(), name, tiles: raw.map(t => cleanTile(t, keepId)).filter(Boolean) };
 }
 
 /* ---------- налаштування ---------- */
 const DEF = { host: '', port: '8080', pw: '', remember: false, user: 'AlonaDomik', audio: '', scenes: '', flip: false,
-  obsAct: 'DomikPAD: OBS', pcAct: 'DomikPAD: ПК', awake: false, page: '' };
+  obsAct: 'DomikPAD: OBS', awake: false, page: '' };
 function load() {
   let r = {};
   try { r = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { r = {}; }
@@ -351,7 +345,7 @@ function load() {
   if (!pages) pages = defPages(Array.isArray(r.btns) ? r.btns.map(cleanBtn).filter(Boolean) : null); // перенос зі старої версії
   if (!pages.length) pages = defPages();
   s.pages = pages;
-  delete s.btns; delete s.open;
+  delete s.btns; delete s.open; delete s.pcAct;
   if (!s.pages.some(p => p.id === s.page)) s.page = s.pages[0].id;
   if (!s.remember) { try { s.pw = sessionStorage.getItem('domikpad.pw') || ''; } catch (e) { s.pw = ''; } }
   return s;
@@ -455,7 +449,7 @@ const isLocalHost = x => /^\d{1,3}(\.\d{1,3}){3}$/.test(x) || /\.local$/i.test(x
 function connect() {
   clearTimeout(connect.t);
   if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
-  obsConn = null; actions = []; lastObs = 0; lastPc = 0;
+  obsConn = null; actions = []; lastObs = 0;
   if (!S.host) { setState('cfg'); return; }
   setState('wait');
   try { ws = new WebSocket('ws://' + S.host + ':' + S.port + '/'); }
@@ -517,10 +511,8 @@ function fetchG(which) {
   if (which !== 'p') send({ request: 'GetGlobals', persisted: false, id: 'gln' });
 }
 
-/* ---------- стан OBS і ПК ---------- */
-let P = null, PC = null, padKey = '', pcKey = '', kbps = null;
-const HIST = { cpu: [], ram: [], gpu: [] };
-const HIST_N = 60;
+/* ---------- стан OBS ---------- */
+let P = null, padKey = '', kbps = null;
 function ingest() {
   // Значення, що лишилося на ПК з минулого разу, приймаємо лише після власного запиту: інакше воно виглядало б свіжим.
   const o = parseDeep(gv('pad_obs'));
@@ -537,30 +529,15 @@ function ingest() {
       o.seen = Date.now(); P = o;
     }
   }
-  const c = parseDeep(gv('pad_pc'));
-  if (lastPc && c && typeof c === 'object') {
-    const key = (c.ms || 0) + '/' + (c.t || 0);
-    if (key !== pcKey) {
-      pcKey = key; c.seen = Date.now(); PC = c;
-      ['cpu', 'ram', 'gpu'].forEach(k => { if (isNum(c[k])) { HIST[k].push(c[k]); if (HIST[k].length > HIST_N) HIST[k].shift(); } });
-    }
-  }
 }
 // Свіжість міряємо за часом отримання на телефоні, а не за годинником ПК.
 const padNow = () => (P && Date.now() - P.seen < 45000 ? P : null);
-const pcNow = () => (PC && Date.now() - PC.seen < 12000 ? PC : null);
 const obsReady = () => !actions.length || actions.includes(S.obsAct);
-const pcReady = () => !actions.length || actions.includes(S.pcAct);
-let lastObs = 0, lastPc = 0, lastPers = 0;
+let lastObs = 0, lastPers = 0;
 function padRefresh() {
   if (state !== 'on' || !obsReady()) return;
   lastObs = Date.now();
   sendAction(S.obsAct, { command: 'status', audio: S.audio }, () => setTimeout(() => fetchG('n'), 450));
-}
-function pcRefresh() {
-  if (state !== 'on' || !pcReady()) return;
-  lastPc = Date.now();
-  sendAction(S.pcAct, {}, () => setTimeout(() => fetchG('n'), 900));
 }
 let evT = 0;
 function onEvent(m) {
@@ -732,30 +709,6 @@ K.audio = () => {
     });
   } };
 };
-
-const spark = arr => {
-  if (arr.length < 2) return '';
-  return arr.map((v, i) => (i / (arr.length - 1) * 100).toFixed(1) + ',' + (30 - Math.min(100, Math.max(0, v)) / 100 * 28).toFixed(1)).join(' ');
-};
-function metric(key, title, sub) {
-  return () => {
-    const val = h('b', { class: 'big', text: '—' }), s = h('small', { class: 'sub' });
-    const line = svg('polyline', { fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke', points: '' });
-    const chart = svg('svg', { viewBox: '0 0 100 32', preserveAspectRatio: 'none', class: 'spark' });
-    chart.append(line);
-    const el = h('div', { class: 'card' }, h('small', { text: title }), val, s, chart);
-    return { el, upd() {
-      const c = pcNow(), v = c && isNum(c[key]) ? c[key] : null;
-      setTxt(val, v == null ? '—' : Math.round(v) + '%');
-      setTxt(s, c ? sub(c) : (state !== 'on' ? 'немає зв’язку' : pcReady() ? 'очікую дані…' : 'створи екшен «' + S.pcAct + '»'));
-      cls(el, 'stale', !c); cls(el, 'hot', v != null && v >= 90);
-      const pts = spark(HIST[key]); if (line.getAttribute('points') !== pts) line.setAttribute('points', pts);
-    } };
-  };
-}
-K.cpu = metric('cpu', 'Процесор', () => '');
-K.ram = metric('ram', 'Пам’ять', c => (isNum(c.ramUsed) && isNum(c.ramTotal) ? fmt1(c.ramUsed) + ' / ' + fmt1(c.ramTotal) + ' ГБ' : ''));
-K.gpu = metric('gpu', 'Відеокарта', c => (isNum(c.gpuT) ? Math.round(c.gpuT) + ' °C' : 'температура недоступна'));
 
 K.goal = () => {
   const small = h('small', { text: 'Донат-ціль' }), b = h('b'), bar = h('div');
@@ -1010,7 +963,7 @@ $('#sA').addEventListener('input', renderPick);
 function openSet() {
   $('#sH').value = S.host; $('#sP').value = S.port; $('#sW').value = S.pw; $('#sR').checked = S.remember;
   $('#sU').value = S.user; $('#sA').value = S.audio; $('#sS').value = S.scenes; $('#sF').checked = S.flip;
-  $('#sO').value = S.obsAct; $('#sC').value = S.pcAct;
+  $('#sO').value = S.obsAct;
   renderPick();
   if (!$('#dSet').open) $('#dSet').showModal();
 }
@@ -1021,7 +974,7 @@ $('#fSet').addEventListener('submit', e => {
   S.pw = $('#sW').value; S.remember = $('#sR').checked;
   S.user = $('#sU').value.trim() || 'AlonaDomik';
   S.audio = list($('#sA').value).join(', '); S.scenes = list($('#sS').value).join(', ');
-  S.flip = $('#sF').checked; S.obsAct = $('#sO').value.trim() || 'DomikPAD: OBS'; S.pcAct = $('#sC').value.trim() || 'DomikPAD: ПК';
+  S.flip = $('#sF').checked; S.obsAct = $('#sO').value.trim() || 'DomikPAD: OBS';
   save(); authAsked = false; $('#dSet').close(); sigs = {}; connect(); sched();
 });
 $('#sClose').onclick = () => $('#dSet').close();
@@ -1115,7 +1068,6 @@ setInterval(() => {
   const wantObs = has('live', 'rec', 'stats', 'scenes', 'audio');
   const every = has('stats') && busy ? 3000 : wantObs ? 10000 : 25000;
   if (now - lastObs >= every) padRefresh();
-  if (has('cpu', 'ram', 'gpu') && now - lastPc >= 2000) pcRefresh();
   if (now - lastPers >= 10000) { lastPers = now; fetchG('p'); }
 }, 500);
 setInterval(() => { if (!document.hidden) sched(); }, 1000); // годинники в плитках
