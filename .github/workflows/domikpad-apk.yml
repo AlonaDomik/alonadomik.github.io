@@ -35,7 +35,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Android SDK (платформа 34 і ліцензії)
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK (платформа 34)
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
@@ -69,7 +71,12 @@ jobs:
 
       - name: Зібрати APK
         working-directory: domikpad-android
-        run: gradle --no-daemon assembleRelease -PverCode=${{ github.run_number }}
+        run: |
+          set -o pipefail
+          if ! gradle --no-daemon assembleRelease -PverCode=${{ github.run_number }} 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            { echo '### Помилка збірки'; echo '```'; tail -n 70 "$RUNNER_TEMP/build.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Опублікувати в Releases
         env:
