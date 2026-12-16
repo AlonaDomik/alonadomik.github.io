@@ -115,6 +115,16 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
 .sep{color:var(--mut);font-size:12px;padding:8px 0 2px;border-top:1px dashed var(--line);margin-top:4px}
 #tNt{display:flex}
 #notes{flex:1;width:100%;min-height:100px;resize:none;border:1px solid var(--line);border-radius:8px;background:#120719;color:var(--tx);font:inherit;font-size:14px;padding:8px 10px}
+.cb{position:relative}
+.cl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:290px;overflow:auto;background:#1a0b27;border:1px solid var(--vio);border-radius:10px;box-shadow:0 10px 28px #000a}
+.ci{display:flex;align-items:center;gap:8px;padding:5px 10px;cursor:pointer;font-size:14px}
+.ci img{width:24px;height:32px;object-fit:cover;border-radius:3px;flex:none;background:#2a1642}
+.ci span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci.on{background:#34185a}
+.ch{padding:6px 10px 2px;color:var(--mut);font-size:12px}
+.cm{padding:8px 10px;color:var(--mut);font-size:13px;line-height:1.35}.cm.err{color:var(--bad)}
+.chint{color:var(--mut);font-size:12px;line-height:1.3}
+.b input.f.ok{border-color:var(--ok)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -163,7 +173,7 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
   <label>Напис на кнопці</label><input type="text" id="bL">
   <label>Екшен у Streamer.bot (обери зі списку)</label><input type="text" id="bA" list="al"><datalist id="al"></datalist>
   <label>Аргументи, JSON (необов’язково), напр. {"command":"!гра","rawInput":"арк"}</label><textarea id="bP" rows="2"></textarea>
-  <label>Поля для введення (необов’язково): кожне з нового рядка, формат «підказка» або «підказка|префікс»; * на початку робить поле обов’язковим, # — приймає лише число</label><textarea id="bF" rows="3"></textarea>
+  <label>Поля для введення (необов’язково): кожне з нового рядка, формат «підказка» або «підказка|префікс»; * на початку робить поле обов’язковим, # — приймає лише число; поле з префіксом «категорія» отримує підказки категорій Twitch (потрібен екшен «Пульт: пошук категорій»)</label><textarea id="bF" rows="3"></textarea>
   <label><input type="checkbox" id="bN"> Поле для числа (значення піде як input0, наприклад хвилини)</label>
   <label><input type="checkbox" id="bQ"> Просити підтвердження: друге натискання протягом 3 секунд</label>
   <div class="row"><button value="x" type="button" id="bC">Скасувати</button><button class="go" value="ok">Зберегти</button></div>
@@ -194,7 +204,7 @@ const $=s=>document.querySelector(s), KEY='sbpanel.v1';
 const B=(g,l,a,p,n,f,c)=>({g,l,a:a||'',p:p||'',n:!!n,f:f||'',c:!!c});
 const NEW=[B('Фільм','Оновити фільм','','',false,'*Назва (Original, Рік)\n*Посилання'),
  B('Стрім','Тема і категорія','','',false,'Тема стріму|тема\nКатегорія|категорія')];
-const GOAL_ACT='Донат-ціль: керування',CHAT_ACT='Пульт: написати в чат';
+const GOAL_ACT='Донат-ціль: керування',CHAT_ACT='Пульт: написати в чат',CAT_ACT='Пульт: пошук категорій';
 const NEWD=[
  B('Донат-ціль','Змінити назву цілі',GOAL_ACT,'{"command":"goal_title"}',false,'*Нова назва цілі'),
  B('Донат-ціль','Змінити суму цілі',GOAL_ACT,'{"command":"goal_target"}',false,'*#Нова сума цілі'),
@@ -249,6 +259,7 @@ function connect(){
       return}
     if(m.id==='auth'){m.status==='ok'?ready():setState('auth');return}
     if(m.id==='acts'){actions=(m.actions||[]).map(a=>a.name).sort((a,b)=>a.localeCompare(b,'uk'));render();return}
+    if(m.panelCategories&&m.id==null){catResult(m.panelCategories);return}
     if(m.event&&m.event.source&&m.id==null){onEvent(m);return}
     if(m.id==='glp'||m.id==='gln'){G[m.id==='glp'?'p':'n']=parseGlobals(m);G.t=Date.now();rMid();vars();return}
     if(typeof m.id==='string'&&m.id.indexOf('sub:')===0){if(m.status&&m.status!=='ok'){subFail.push(m.id.slice(4));rFeed()}return}
@@ -258,7 +269,7 @@ function connect(){
 }
 function ready(){listenSince=Date.now();setState('on');send({request:'GetActions',id:'acts'});subscribeAll();fetchG()}
 
-function fields(b){return(b.f||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{let q=false,n=false;while(l[0]==='*'||l[0]==='#'){if(l[0]==='*')q=true;else n=true;l=l.slice(1)}const[p,r]=l.split('|');return{req:q,num:n,ph:p.trim(),pre:(r||'').trim()}})}
+function fields(b){return(b.f||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{let q=false,n=false;while(l[0]==='*'||l[0]==='#'){if(l[0]==='*')q=true;else n=true;l=l.slice(1)}const[p,r]=l.split('|');return{req:q,num:n,ph:p.trim(),pre:(r||'').trim(),cat:/^(категорія|category)$/i.test((r||'').trim())}})}
 function disarm(w){clearTimeout(w._t);delete w.dataset.arm;w.classList.remove('arm');const t=w.firstChild;if(t&&t.dataset.l){t.textContent=t.dataset.l;delete t.dataset.l}}
 function run(b,w){
   if(!b.a){openBtn(b,S.btns.indexOf(b));return}
@@ -266,20 +277,91 @@ function run(b,w){
   const args={user:'AlonaDomik',userName:'alonadomik',isBroadcaster:true,isModerator:true};
   try{Object.assign(args,JSON.parse(b.p||'{}'))}catch(e){toast('Помилка в аргументах кнопки',1);return}
   if(b.n){const v=w.querySelector('input').value.trim();if(!v){toast('Введи число',1);return}args.input0=v;args.rawInput=v}
-  const F=fields(b);
-  if(F.length){const vs=[...w.querySelectorAll('input.f')].map(x=>x.value.trim()),k=F.findIndex((f,j)=>f.req&&!vs[j]);
+  const F=fields(b);let usedCat='';
+  if(F.length){const ins=[...w.querySelectorAll('input.f')],vs=ins.map(x=>x.value.trim()),k=F.findIndex((f,j)=>f.req&&!vs[j]);
     if(k>=0){toast('Заповни: '+F[k].ph,1);return}
     const nb=F.findIndex((f,j)=>f.num&&vs[j]&&!(parseFloat(vs[j])>=0));
     if(nb>=0){toast('Введи число (не менше нуля): '+F[nb].ph,1);return}
+    if(catOn())for(let j=0;j<F.length;j++)if(F[j].cat&&vs[j]){const nm=catOk(ins[j],vs[j]);
+      if(!nm){toast('Категорії «'+vs[j]+'» немає серед підказок Twitch: обери її зі списку',1);ins[j].focus();if(vs[j].length>=2)catAsk(ins[j],vs[j]);return}
+      vs[j]=nm;usedCat=nm}
     const parts=F.map((f,j)=>vs[j]?(f.pre?f.pre+' ':'')+vs[j]:'').filter(Boolean);
     if(!parts.length){toast('Заповни хоча б одне поле',1);return}
     args.rawInput=parts.join(' | ')}
   if(b.c&&!w.dataset.arm){const t=w.firstChild;w.dataset.arm=1;t.dataset.l=t.textContent;t.textContent='Точно? Натисни ще раз';w.classList.add('arm');w._t=setTimeout(()=>disarm(w),3000);return}
   disarm(w);
   const id='r'+(++rid);
-  pending[id]=m=>{const ok=m.status==='ok';if(ok){w.querySelectorAll('input.f').forEach(x=>x.value='');timerFrom(b,args);setTimeout(fetchG,700)}w.classList.add(ok?'ok':'bad');setTimeout(()=>w.classList.remove('ok','bad'),700);if(!ok)toast(m.error||'Streamer.bot повернув помилку',1)};
+  pending[id]=m=>{const ok=m.status==='ok';if(ok){w.querySelectorAll('input.f').forEach(x=>{x.value='';delete x.dataset.ok;x.classList.remove('ok')});if(usedCat)catPush(cat.seen.get(usedCat.toLowerCase())||{name:usedCat});timerFrom(b,args);setTimeout(fetchG,700)}w.classList.add(ok?'ok':'bad');setTimeout(()=>w.classList.remove('ok','bad'),700);if(!ok)toast(m.error||'Streamer.bot повернув помилку',1)};
   send({request:'DoAction',action:{name:b.a},args,id});
 }
+
+/* ===== Підказки категорій Twitch (пошук іде через екшен Streamer.bot) ===== */
+const CK='sbpanel.cats';
+let cat={q:'',el:null,items:[],els:[],on:-1,seen:new Map(),to:0,list:null};
+function catRec(){try{const r=JSON.parse(localStorage.getItem(CK)||'[]');return Array.isArray(r)?r.filter(x=>x&&x.name):[]}catch(e){return[]}}
+function catPush(it){if(!it||!it.name)return;try{const r=catRec().filter(x=>x.name.toLowerCase()!==it.name.toLowerCase());r.unshift({id:it.id||'',name:it.name,img:it.img||''});localStorage.setItem(CK,JSON.stringify(r.slice(0,10)))}catch(e){}}
+const catOn=()=>actions.includes(CAT_ACT);
+const catImg=u=>String(u||'').replace('{width}','52').replace('{height}','72');
+function catOk(inp,v){const lc=v.toLowerCase();
+  if(inp.dataset.ok&&inp.dataset.ok.toLowerCase()===lc)return inp.dataset.ok;
+  const h=cat.seen.get(lc)||catRec().find(x=>x.name.toLowerCase()===lc);
+  if(h){inp.value=h.name;inp.dataset.ok=h.name;inp.classList.add('ok');return h.name}
+  return null}
+function catHide(){if(cat.list){cat.list.remove();cat.list=null}cat.items=[];cat.els=[];cat.on=-1}
+function catHi(i){cat.on=i;cat.els.forEach((e,j)=>e.classList.toggle('on',j===i));if(cat.els[i])cat.els[i].scrollIntoView({block:'nearest'})}
+function catPick(inp,r){inp.value=r.name;inp.dataset.ok=r.name;inp.classList.add('ok');cat.seen.set(r.name.toLowerCase(),r);catPush(r);catHide();inp.focus()}
+function catShow(inp,rows,head){
+  catHide();
+  const l=document.createElement('div');l.className='cl';l.onmousedown=e=>e.preventDefault();
+  if(head){const h=document.createElement('div');h.className='ch';h.textContent=head;l.append(h)}
+  rows.forEach(r=>{
+    if(r.m){const d=document.createElement('div');d.className='cm'+(r.e?' err':'');d.textContent=r.m;l.append(d);return}
+    const d=document.createElement('div');d.className='ci';
+    if(r.img){const im=document.createElement('img');im.alt='';im.loading='lazy';im.onerror=()=>im.remove();im.src=catImg(r.img);d.append(im)}
+    const s=document.createElement('span');s.textContent=r.name;d.append(s);
+    d.onclick=()=>catPick(inp,r);
+    d.onmousemove=()=>{const i=cat.els.indexOf(d);if(i!==cat.on)catHi(i)};
+    l.append(d);cat.items.push(r);cat.els.push(d)});
+  inp.parentNode.append(l);cat.list=l;
+  if(cat.items.length)catHi(0)}
+function catRecent(inp){const r=catRec();if(r.length)catShow(inp,r,'Нещодавні категорії');else catHide()}
+function catAsk(inp,q){
+  cat.q=q;cat.el=inp;clearTimeout(cat.to);
+  if(state!=='on'){catShow(inp,[{m:'Немає зв’язку зі Streamer.bot',e:1}]);return}
+  catShow(inp,[{m:'Шукаю…'}]);
+  const id='c'+(++rid);
+  pending[id]=m=>{if(m.status!=='ok'&&cat.q===q&&cat.el===inp)catShow(inp,[{m:m.error||'Streamer.bot не запустив екшен «'+CAT_ACT+'»',e:1}])};
+  send({request:'DoAction',action:{name:CAT_ACT},args:{rawInput:q,user:'AlonaDomik',userName:'alonadomik',isBroadcaster:true},id});
+  cat.to=setTimeout(()=>{if(cat.q===q&&cat.el===inp&&cat.list)catShow(inp,[{m:'Streamer.bot не відповів. Перевір, що екшен «'+CAT_ACT+'» створений і скомпільований (Save and Compile).',e:1}])},7000)}
+function catResult(p){
+  if(!p||!cat.el||!cat.el.isConnected||String(p.q||'').trim().toLowerCase()!==cat.q.slice(0,100).toLowerCase())return;
+  clearTimeout(cat.to);
+  const its=(Array.isArray(p.items)?p.items:[]).filter(x=>x&&x.name).map(x=>({id:String(x.id||''),name:String(x.name),img:String(x.img||'')}));
+  its.forEach(x=>cat.seen.set(x.name.toLowerCase(),x));
+  if(document.activeElement!==cat.el){catHide();return}
+  if(p.error)catShow(cat.el,[{m:String(p.error),e:1}]);
+  else catShow(cat.el,its.length?its:[{m:'У Twitch немає категорії «'+p.q+'». Спробуй іншу назву.'}])}
+function catAttach(t,b,w,wr){
+  t.autocomplete='off';
+  t.oninput=()=>{delete t.dataset.ok;t.classList.remove('ok');clearTimeout(t._d);clearTimeout(cat.to);
+    if(edit||!catOn())return;
+    const q=t.value.trim();
+    if(!q){catRecent(t);return}
+    if(q.length<2){catHide();return}
+    t._d=setTimeout(()=>catAsk(t,q),250)};
+  t.onfocus=()=>{if(edit||!catOn()||t.dataset.ok||t.value.trim())return;catRecent(t)};
+  t.onblur=()=>{clearTimeout(t._d);setTimeout(()=>{if(cat.list&&cat.list.parentNode===wr)catHide()},120)};
+  t.onkeydown=e=>{
+    if(edit)return;
+    const open=!!cat.list&&cat.list.parentNode===wr&&cat.items.length>0;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      if(open){e.preventDefault();catHi((cat.on+(e.key==='ArrowDown'?1:-1)+cat.items.length)%cat.items.length)}
+      else if(catOn()&&!t.dataset.ok&&t.value.trim().length>=2){e.preventDefault();catAsk(t,t.value.trim())}
+      return}
+    if(e.key==='Escape'){catHide();return}
+    if(e.key==='Enter'){
+      if(open&&cat.on>=0){e.preventDefault();catPick(t,cat.items[cat.on]);return}
+      clearTimeout(t._d);run(b,w)}}}
 
 function render(){
   const box=$('#groups');box.innerHTML='';
@@ -312,7 +394,10 @@ function mk(b,i){
   bt.textContent=b.l||'Без назви';bt.onclick=()=>edit?openBtn(b,i):run(b,w);w.append(bt);
   if(b.n){const n=document.createElement('input');n.type='number';n.min='1';n.placeholder='хвилини';w.append(n)}
   const F=fields(b);
-  F.forEach(f=>{const t=document.createElement('input');t.type=f.num?'number':'text';if(f.num){t.step='any';t.min='0';t.inputMode='decimal'}t.className='f';t.placeholder=f.ph;t.onkeydown=e=>{if(e.key==='Enter'&&!edit)run(b,w)};w.append(t)});
+  F.forEach(f=>{const t=document.createElement('input');t.type=f.num?'number':'text';if(f.num){t.step='any';t.min='0';t.inputMode='decimal'}t.className='f';t.placeholder=f.ph;t.onkeydown=e=>{if(e.key==='Enter'&&!edit)run(b,w)};
+    if(f.cat){const wr=document.createElement('div');wr.className='cb';wr.append(t);w.append(wr);catAttach(t,b,w,wr);
+      if(actions.length&&!catOn()){const h=document.createElement('div');h.className='chint';h.textContent='Підказок категорій немає: створи екшен «'+CAT_ACT+'»';w.append(h)}}
+    else w.append(t)});
   if(F.length)w.classList.add('wide');
   if(edit){const x=document.createElement('button');x.className='x';x.textContent='✕';x.title='Видалити';x.onclick=()=>{S.btns.splice(i,1);save();render()};w.append(x);
     w.draggable=true;
@@ -468,6 +553,7 @@ function onEvent(m){
   else if(k==='Twitch.HypeTrainStart')r=['🔥','Хайп-трейн почався'];
   else if(k==='Twitch.HypeTrainEnd')r=['🔥','Хайп-трейн завершився'+(d.level?' · рівень '+d.level:'')];
   else if(k==='Twitch.RewardRedemption'){const t=(d.reward&&(d.reward.title||d.reward.name))||d.rewardTitle||'';r=['⭐',j('Нагорода'+(t?': '+t:''),n)]}
+  else if(k==='General.Custom'&&d.panelCategories)catResult(d.panelCategories);
   else if(k==='General.Custom'&&d.panel&&d.text)r=[String(d.icon||'📣'),String(d.text)];
   if(!r)return;
   const now=Date.now(),l=mid.feed[0];if(l&&l.i===r[0]&&l.x===r[1]&&now-l.t<1500)return;
