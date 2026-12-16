@@ -35,12 +35,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - uses: android-actions/setup-android@v3
-
       - name: Android SDK (платформа 34)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          # На цьому раннері Android SDK вже є; sdkmanager лежить усередині нього, а не в PATH.
+          SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
+          echo "ANDROID_HOME=$ANDROID_HOME, sdkmanager=$SDKM"
+          if [ -n "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null || true
+            "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+          fi
+          ls "$ANDROID_HOME/platforms" || true
 
       - name: Покласти актуальну сторінку пульта в додаток
         run: |
