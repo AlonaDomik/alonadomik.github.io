@@ -209,6 +209,7 @@ const DEF={host:'127.0.0.1',port:'8080',pw:'',ch:'alonadomik',dock:'',open:true,
  B('Лічильник смертей','Скинути','','{"command":"!скинути"}'),
  B('Лічильник смертей','ARC Raiders','','{"command":"!гра","rawInput":"арк"}'),
  B('Лічильник смертей','Fortnite','','{"command":"!гра","rawInput":"фортнайт"}'),
+ B('Лічильник смертей','Astro Bot','','{"command":"!гра","rawInput":"астро"}'),
  B('Лічильник смертей','Показати / сховати','','{"command":"!лічильник"}'),
  B('Таймер','5 хв','','{"input0":"5","rawInput":"5"}'),B('Таймер','10 хв','','{"input0":"10","rawInput":"10"}'),
  B('Таймер','15 хв','','{"input0":"15","rawInput":"15"}'),B('Таймер','Свій час','','',true),
@@ -218,7 +219,11 @@ let S=load(),ws,actions=[],edit=false,state='off',pending={},rid=0,cur=-1,drag=n
 function migrate(s){
   if((s.v||0)<3&&Array.isArray(s.btns)&&!s.btns.some(b=>b.g==='Донат-ціль'))s.btns=s.btns.concat(NEWD.map(x=>({...x})));
   if((s.v||0)<4&&Array.isArray(s.btns))s.btns.forEach(b=>{if(b.g==='Донат-ціль'&&!b.a)b.a=GOAL_ACT});
-  s.v=4;return s}
+  // v5: кнопка «Astro Bot» для лічильника смертей (додається в уже збережені налаштування одразу після кнопок вибору гри)
+  if((s.v||0)<5&&Array.isArray(s.btns)&&!s.btns.some(b=>/"rawInput"\s*:\s*"астро"/.test(b.p||''))){
+    let i=-1;s.btns.forEach((b,k)=>{if(b.g==='Лічильник смертей'&&/!гра/.test(b.p||''))i=k});
+    if(i>=0)s.btns.splice(i+1,0,B('Лічильник смертей','Astro Bot','','{"command":"!гра","rawInput":"астро"}'))}
+  s.v=5;return s}
 function load(){let r={};try{r=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   const s=Object.assign({},DEF,r);
   if(r.btns&&!r.v)s.btns=r.btns.concat(NEW.map(x=>({...x})));
@@ -421,7 +426,7 @@ function rCards(){
   if(tg>0){const p=Math.max(0,Math.min(100,Math.round((cur||0)/tg*100)));
     g='<small>Донат-ціль'+(ti?' · '+esc(ti):'')+'</small><b>'+fmt(cur||0)+' / '+fmt(tg)+' '+esc(cu)+' <span class="pk">'+p+'%</span></b><div class="bar"><div style="width:'+p+'%"></div></div>'}
   else g='<small>Донат-ціль</small><b class="dim">'+(G.t?'не задана':'—')+'</b><div class="bar"><div style="width:0"></div></div>';
-  const dc=gnum('deaths_count'),dg=str(gv('deaths_game')),game={arc:'ARC Raiders',fn:'Fortnite'}[dg.toLowerCase()]||dg;
+  const dc=gnum('deaths_count'),dg=str(gv('deaths_game')),game={arc:'ARC Raiders',fn:'Fortnite',astro:'Astro Bot'}[dg.toLowerCase()]||dg;
   $('#cards').innerHTML='<div class="card g'+st+'">'+g+'</div><div class="card d'+st+'"><small>Лічильник смертей</small><b class="big">'+(dc==null?'—':fmt(dc))+(game?' <span class="gm">'+esc(game)+'</span>':'')+'</b></div>'}
 function ago(t){const s=(Date.now()-t)/1000;if(s<45)return'щойно';const m=Math.round(s/60);if(m<60)return m+' хв';const h=Math.floor(m/60);if(h<24)return h+' год';return new Date(t).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})}
 const hm=t=>new Date(t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
