@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Лічильник смертей — ARC Raiders / Fortnite</title>
+    <title>Лічильник смертей — ARC Raiders / Fortnite / Astro Bot</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -708,6 +708,30 @@
             animation: floatUpFade 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
+        /* ===== ASTRO BOT ===== */
+        .astro-wrapper { position: relative; width: 500px; margin: -4px 0 0 -40px; }
+        .astro-art { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45)); }
+        .astro-count {
+            position: absolute; left: 35.9%; top: 52.1%; width: 37%; height: 21%;
+            display: flex; align-items: center; justify-content: center;
+            font: 700 60px/1 'Fredoka', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+            letter-spacing: .03em; color: #f7fdff; font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 6px #fff, 0 0 16px #36caff, 0 0 30px #087bff;
+            pointer-events: none;
+        }
+        .astro-wrapper.trigger-death .astro-count { animation: astroBump .42s cubic-bezier(.2,.9,.25,1.3); }
+        @keyframes astroBump {
+            0% { transform: scale(1); filter: brightness(1); }
+            35% { transform: scale(1.16); filter: brightness(1.8); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .floating-plus-one.astro-style {
+            left: 180px; right: auto; top: -12px;
+            font-family: 'Fredoka', 'Arial Rounded MT Bold', sans-serif; font-weight: 700; font-size: 40px;
+            color: #f7fdff; -webkit-text-stroke: 0;
+            text-shadow: 0 0 6px #fff, 0 0 16px #36caff, 0 0 30px #087bff;
+        }
+
         /* Hidden Helper */
         .hidden-widget {
             display: none !important;
@@ -723,6 +747,12 @@
         
         <!-- Floating +1 Badge -->
         <div id="plus-one-badge" class="floating-plus-one">+1</div>
+
+        <!-- WIDGET 3: ASTRO BOT -->
+        <div id="widget-astro" class="astro-wrapper hidden-widget">
+            <img class="astro-art" src="img/astro-bot.png" alt="">
+            <div id="astro-count" class="astro-count">00</div>
+        </div>
 
         <!-- WIDGET 1: 80s ARC HUD (CONCEPT #3) -->
         <div id="widget-arc" class="arc-hud-wrapper">
@@ -888,10 +918,15 @@
          APPLICATION LOGIC & WEB AUDIO SYNTHESIZER
          ========================================================================== -->
     <script>
-        // Дані приходять у хеші адреси від Streamer.bot: #d=base64url({"g":"arc|fn","n":число,"a":1 якщо грати анімацію +1})
+        // Дані приходять у хеші адреси від Streamer.bot: #d=base64url({"g":"arc|fn|astro","n":число,"a":1 якщо грати анімацію +1})
         // Додатково в адресі: ?scale=1 &x=48 &y=48 &label=DEATHS &sound=0 &demo=1 (перегляд у браузері: + / - / T)
         const P = new URLSearchParams(location.search);
-        const normTheme = t => (/^(fn|fortnite)$/i.test(t || '') ? 'fn' : 'arc');
+        const normTheme = t => {
+            t = String(t || '').toLowerCase();
+            if (/^(fn|fortnite)$/.test(t)) return 'fn';
+            if (/^(astro|astrobot|astro-bot)$/.test(t)) return 'astro';
+            return 'arc';
+        };
         const state = {
             count: 0,
             theme: normTheme(P.get('theme')),
@@ -902,6 +937,8 @@
         const overlayStage = document.getElementById('overlay-stage');
         const widgetArc = document.getElementById('widget-arc');
         const widgetFn = document.getElementById('widget-fn');
+        const widgetAstro = document.getElementById('widget-astro');
+        const astroCountEl = document.getElementById('astro-count');
         const arcCountEl = document.getElementById('arc-count');
         const arcLabelEl = document.getElementById('arc-label');
         const arcDangerLed = document.getElementById('arc-danger-led');
@@ -919,7 +956,38 @@
 
         // --- Web Audio API Sound Effects (Self-Contained) ---
         let audioCtx = null;
+        function playAstroSound() {
+            if (!state.soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                // Смішний «бвуп-бу-у»: вгору, потім сумно вниз з легким тремтінням + дзвінкий блиск наприкінці
+                function tone(type, f0, f1, t, d, vol, vib) {
+                    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    o.type = type;
+                    o.frequency.setValueAtTime(f0, now + t);
+                    o.frequency.exponentialRampToValueAtTime(f1, now + t + d);
+                    if (vib) {
+                        const l = audioCtx.createOscillator(), lg = audioCtx.createGain();
+                        l.frequency.value = 22; lg.gain.value = vib;
+                        l.connect(lg); lg.connect(o.frequency); l.start(now + t); l.stop(now + t + d + 0.03);
+                    }
+                    g.gain.setValueAtTime(0.0001, now + t);
+                    g.gain.exponentialRampToValueAtTime(vol, now + t + 0.012);
+                    g.gain.exponentialRampToValueAtTime(0.0001, now + t + d);
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.start(now + t); o.stop(now + t + d + 0.03);
+                }
+                tone('sine', 700, 1050, 0.00, 0.09, 0.17);        // бвуп
+                tone('triangle', 1000, 430, 0.10, 0.26, 0.17, 14); // бу-у (сумно вниз)
+                tone('sine', 2100, 2800, 0.30, 0.10, 0.05);        // блиск
+            } catch (err) { /* звук недоступний */ }
+        }
         function playOverlaySound(type) {
+            if (type === 'astro') playAstroSound(); else playBaseSound(type);
+        }
+        function playBaseSound(type) {
             if (!state.soundEnabled) return;
             try {
                 if (!audioCtx) {
@@ -990,17 +1058,20 @@
             const formatted = formatCount(state.count);
             arcCountEl.textContent = formatted;
             fnCountEl.textContent = formatted;
+            astroCountEl.textContent = formatted;
             arcLabelEl.textContent = state.label;
             fnLabelEl.textContent = state.label;
-            const isArc = state.theme === 'arc';
-            widgetArc.classList.toggle('hidden-widget', !isArc);
-            widgetFn.classList.toggle('hidden-widget', isArc);
-            plusOneBadge.classList.toggle('fn-style', !isArc);
+            const t = state.theme;
+            widgetArc.classList.toggle('hidden-widget', t !== 'arc');
+            widgetFn.classList.toggle('hidden-widget', t !== 'fn');
+            widgetAstro.classList.toggle('hidden-widget', t !== 'astro');
+            plusOneBadge.classList.toggle('fn-style', t === 'fn');
+            plusOneBadge.classList.toggle('astro-style', t === 'astro');
         }
 
         let animTimer = null;
         function triggerDeathAnimation() {
-            const activeWidget = state.theme === 'arc' ? widgetArc : widgetFn;
+            const activeWidget = state.theme === 'arc' ? widgetArc : (state.theme === 'fn' ? widgetFn : widgetAstro);
             activeWidget.classList.remove('trigger-death');
             plusOneBadge.classList.remove('active');
             void activeWidget.offsetWidth;
@@ -1013,7 +1084,7 @@
                 arcDangerLed.classList.add('active-alert');
                 arcStatusText.textContent = 'ALERT';
                 arcStatusText.className = 'st-alert';
-            } else {
+            } else if (state.theme === 'fn') {
                 fnBeaconL.classList.add('flash-active');
                 fnBeaconR.classList.add('flash-active');
             }
@@ -1054,7 +1125,7 @@
             document.addEventListener('keydown', (e) => {
                 if (e.key === '+' || e.key === '=') { state.count++; renderState(); triggerDeathAnimation(); }
                 if (e.key === '-') { state.count = Math.max(0, state.count - 1); renderState(); }
-                if (e.key === 't' || e.key === 'T') { state.theme = state.theme === 'arc' ? 'fn' : 'arc'; renderState(); }
+                if (e.key === 't' || e.key === 'T') { const o = ['arc', 'fn', 'astro']; state.theme = o[(o.indexOf(state.theme) + 1) % 3]; renderState(); }
             });
         }
 
