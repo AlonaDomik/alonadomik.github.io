@@ -1,0 +1,83 @@
+# Збирає Android-додаток DomikPAD і кладе готовий APK у розділ Releases цього репозиторію.
+# Запускається сам, коли змінюється сторінка пульта або проєкт додатка, або вручну:
+# вкладка Actions -> "DomikPAD APK" -> Run workflow.
+name: DomikPAD APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'domikpad/index.html'
+      - 'domikpad-android/**'
+      - '.github/workflows/domikpad-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: domikpad-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Android SDK (платформа 34 і ліцензії)
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Покласти актуальну сторінку пульта в додаток
+        run: |
+          mkdir -p domikpad-android/app/src/main/assets
+          cp domikpad/index.html domikpad-android/app/src/main/assets/index.html
+
+      - name: Ключ підпису
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # Якщо в налаштуваннях репозиторію (Secrets) є постійний ключ, беремо його: тоді нові збірки ставляться поверх старих.
+          # Інакше робимо одноразовий ключ: додаток ставиться, але перед оновленням стару версію треба видалити.
+          KS="$RUNNER_TEMP/domikpad.keystore"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            PASS="$KEYSTORE_PASS"
+            echo "Використано постійний ключ із Secrets."
+          else
+            PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$PASS" -keypass "$PASS" \
+              -alias domikpad -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=DomikPAD, C=UA"
+            echo "Постійного ключа немає: створено одноразовий."
+          fi
+          echo "::add-mask::$PASS"
+          echo "DOMIKPAD_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          echo "DOMIKPAD_STORE_PASS=$PASS" >> "$GITHUB_ENV"
+
+      - name: Зібрати APK
+        working-directory: domikpad-android
+        run: gradle --no-daemon assembleRelease -PverCode=${{ github.run_number }}
+
+      - name: Опублікувати в Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp domikpad-android/app/build/outputs/apk/release/app-release.apk DomikPAD.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest DomikPAD.apk \
+            --target "${{ github.sha }}" \
+            --title "DomikPAD для Android" \
+            --notes "Свіжа збірка №${{ github.run_number }}. Завантаж DomikPAD.apk на телефон і встанови. Якщо вже стоїть попередня збірка з іншим ключем, спершу видали її (розкладку збережи через Експорт у налаштуваннях пульта)."

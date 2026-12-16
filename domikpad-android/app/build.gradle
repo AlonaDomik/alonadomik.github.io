@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Номер збірки передає GitHub (-PverCode=...), щоб кожна нова версія ставилася поверх старої.
+def buildNumber = Integer.parseInt((project.findProperty('verCode') ?: '1').toString())
+
+android {
+    namespace 'ua.alonadomik.domikpad'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ua.alonadomik.domikpad'
+        minSdk 24
+        targetSdk 34
+        versionCode buildNumber
+        versionName '2.' + buildNumber
+    }
+
+    // Ключ підпису не лежить у репозиторії: його готує скрипт збірки на GitHub й передає через змінні середовища.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('DOMIKPAD_KEYSTORE') ?: 'no-keystore')
+            storePassword System.getenv('DOMIKPAD_STORE_PASS')
+            keyAlias 'domikpad'
+            keyPassword System.getenv('DOMIKPAD_STORE_PASS')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
