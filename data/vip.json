@@ -2,8 +2,7 @@
   "vip": [
     {
       "n": "AniYri",
-      "type": "temp",
-      "until": "2026-12-31"
+      "type": "perm"
     },
     {
       "n": "boogie_banana",
@@ -69,7 +68,7 @@
       "until": "2027-05-14"
     },
     {
-      "n": "tyom_320",
+      "n": "TyOm_320",
       "type": "temp",
       "until": "2027-05-16"
     },
