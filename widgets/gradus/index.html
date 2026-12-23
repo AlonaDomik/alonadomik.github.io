@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Апероль-градус</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --neon-cyan: #4ef2ff;
+      --neon-pink: #ff3df0;
+      --neon-purple: #9b4dff;
+      --s: 1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Montserrat', system-ui, sans-serif;
+      color: #fff;
+    }
+
+    /* Сцена 600 x 760 (як у віджеті келиха донат-цілі): масштабується під розмір джерела в OBS */
+    #stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 600px;
+      height: 760px;
+      margin: -380px 0 0 -300px;
+      transform: scale(var(--s));
+      opacity: 0;
+      pointer-events: none;
+    }
+    #stage.in  { opacity: 1; transition: opacity .45s ease-out; }
+    #stage.out { opacity: 0; transition: opacity .8s ease-in; }
+
+    #core {
+      position: absolute;
+      left: 0; top: 0;
+      width: 600px; height: 760px;
+      transform-origin: 300px 400px;
+    }
+    #core.pop { animation: pop .8s cubic-bezier(.3, 1.5, .4, 1); }
+    @keyframes pop {
+      0%   { transform: scale(1); }
+      35%  { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    #fx {
+      position: absolute;
+      left: 0; top: 0;
+      width: 600px; height: 760px;
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    /* --- шпіц над келихом --- */
+    .mascot-layer {
+      position: absolute;
+      top: 26px;
+      left: 50%;
+      width: 210px;
+      height: 210px;
+      margin-left: -105px;
+      z-index: 26;
+    }
+    .mascot-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: center bottom;
+      animation: breathe 3.8s ease-in-out infinite;
+      filter: drop-shadow(0 0 14px rgba(255, 61, 240, .35)) drop-shadow(0 0 22px rgba(78, 242, 255, .28));
+    }
+    .mascot-inner.celebrate { animation: jump .72s cubic-bezier(.34, 1.56, .64, 1) 2; }
+    @keyframes breathe {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50%      { transform: translateY(-4px) scale(1.015); }
+    }
+    @keyframes jump {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+      35%      { transform: translateY(-18px) rotate(-3deg) scale(1.06); }
+      70%      { transform: translateY(-6px) rotate(3deg) scale(1.03); }
+    }
+    #mascotImg { max-width: 100%; max-height: 100%; display: block; }
+
+    .crown-badge {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      width: 70px;
+      height: 52px;
+      opacity: 0;
+      transform: translateX(-50%) scale(0) rotate(-14deg);
+      transition: transform .55s cubic-bezier(.34, 1.56, .64, 1), opacity .4s ease;
+      filter: drop-shadow(0 0 12px rgba(255, 208, 0, .9));
+      z-index: 30;
+    }
+    .crown-badge.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1) rotate(-6deg);
+      animation: crownFloat 2.6s ease-in-out infinite;
+    }
+    @keyframes crownFloat {
+      0%, 100% { transform: translateX(-50%) translateY(0) rotate(-6deg); }
+      50%      { transform: translateX(-50%) translateY(-5px) rotate(-2deg); }
+    }
+
+    /* --- келих --- */
+    .glass-svg {
+      position: absolute;
+      left: 0; top: 0;
+      width: 600px; height: 760px;
+      z-index: 15;
+    }
+
+    .wave-back  { animation: waveBack 5.4s linear infinite; }
+    .wave-front { animation: waveFront 3.6s linear infinite; }
+    @keyframes waveFront { 0% { transform: translateX(0); }      100% { transform: translateX(-280px); } }
+    @keyframes waveBack  { 0% { transform: translateX(-280px); } 100% { transform: translateX(0); } }
+
+    .ice-cube-1 { animation: iceBob1 3.8s ease-in-out infinite; transform-origin: center; }
+    .ice-cube-2 { animation: iceBob2 4.5s ease-in-out infinite; transform-origin: center; }
+    .ice-cube-3 { animation: iceBob3 5.1s ease-in-out infinite; transform-origin: center; }
+    @keyframes iceBob1 { 0%, 100% { transform: translate(0, 0) rotate(-10deg); } 50% { transform: translate(4px, -6px) rotate(-3deg); } }
+    @keyframes iceBob2 { 0%, 100% { transform: translate(0, 0) rotate(14deg); }  50% { transform: translate(-5px, -5px) rotate(21deg); } }
+    @keyframes iceBob3 { 0%, 100% { transform: translate(0, 0) rotate(5deg); }   50% { transform: translate(3px, -7px) rotate(-2deg); } }
+
+    .bubble { animation: bubbleRise var(--dur, 4s) ease-in infinite; animation-delay: var(--del, 0s); }
+    @keyframes bubbleRise {
+      0%   { transform: translateY(0) scale(.75); opacity: 0; }
+      18%  { opacity: .9; }
+      82%  { opacity: .8; }
+      100% { transform: translateY(-210px) scale(1.15); opacity: 0; }
+    }
+
+    .orbit-ring { animation: ringPulse 3.2s ease-in-out infinite; }
+    @keyframes ringPulse { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+
+    /* порожній келих (0%): лід лежить на дні й подзвонює */
+    #dryIce { display: none; }
+    .dry #dryIce { display: block; }
+    .dry #lvl { display: none; }
+    #dryIce .d1 { animation: rattle 1.1s ease-in-out 3; transform-origin: 250px 462px; }
+    #dryIce .d2 { animation: rattle 1.3s ease-in-out 3; transform-origin: 330px 462px; }
+    @keyframes rattle {
+      0%, 100% { transform: rotate(0deg); }
+      25%      { transform: rotate(-7deg) translateY(-2px); }
+      60%      { transform: rotate(6deg); }
+    }
+
+    /* число-відсоток їде разом з рівнем */
+    #pctTxt {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      fill: #fff;
+      stroke: rgba(130, 24, 0, .55);
+      stroke-width: 7px;
+      stroke-linejoin: round;
+      paint-order: stroke;
+    }
+
+    /* --- плашки (стиль віджета донат-цілі) --- */
+    .capsules-row {
+      position: absolute;
+      top: 496px;
+      left: 0;
+      width: 600px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 30;
+    }
+    .capsule {
+      position: relative;
+      width: 248px;
+      height: 54px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 18px;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(14px) scale(.9);
+      transition: opacity .45s ease, transform .55s cubic-bezier(.2, 1.4, .3, 1);
+    }
+    .capsule.show { opacity: 1; transform: none; }
+    .capsule-left {
+      border: 2.5px solid transparent;
+      background-image:
+        linear-gradient(180deg, rgba(32, 13, 62, .93), rgba(15, 7, 35, .96)),
+        linear-gradient(90deg, #ff7e29, #ff3df0, #66e4ff);
+      background-origin: border-box;
+      background-clip: padding-box, border-box;
+      box-shadow: 0 0 18px rgba(255, 108, 42, .55), 0 0 28px rgba(255, 61, 240, .35), inset 0 0 14px rgba(255, 118, 40, .22);
+    }
+    .capsule-right {
+      border: 2.5px solid transparent;
+      background-image:
+        linear-gradient(180deg, rgba(24, 14, 66, .93), rgba(12, 8, 36, .96)),
+        linear-gradient(90deg, #4ef2ff, #8b5cf6, #ff3df0);
+      background-origin: border-box;
+      background-clip: padding-box, border-box;
+      box-shadow: 0 0 18px rgba(78, 242, 255, .55), 0 0 28px rgba(139, 92, 246, .4), inset 0 0 14px rgba(78, 242, 255, .18);
+    }
+    .cap-text {
+      width: 100%;
+      text-align: center;
+      font-weight: 900;
+      line-height: 1.12;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    #nickText   { font-size: 21px; color: #fff; text-shadow: 0 0 12px rgba(255, 130, 60, .8); white-space: nowrap; display: block; text-overflow: ellipsis; }
+    #statusText { font-size: 16px; text-transform: uppercase; letter-spacing: .6px; color: #fff; text-shadow: 0 0 12px rgba(78, 242, 255, .8); }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="fx" width="600" height="760"></canvas>
+
+    <div id="core">
+      <!-- шпіц, що визирає над келихом -->
+      <div class="mascot-layer">
+        <div class="mascot-inner" id="mascotInner">
+          <svg class="crown-badge" id="crownBadge" viewBox="0 0 80 60">
+            <defs>
+              <linearGradient id="crownGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fff07c"/>
+                <stop offset="55%" stop-color="#ffb800"/>
+                <stop offset="100%" stop-color="#d97706"/>
+              </linearGradient>
+            </defs>
+            <path d="M10 46 L6 16 L24 30 L40 8 L56 30 L74 16 L70 46 Z" fill="url(#crownGrad)" stroke="#fff7c2" stroke-width="2.5" stroke-linejoin="round"/>
+            <rect x="10" y="45" width="60" height="8" rx="4" fill="#f59e0b" stroke="#fff7c2" stroke-width="2"/>
+            <circle cx="40" cy="8" r="4" fill="#fff7c2"/>
+            <circle cx="6" cy="16" r="3.5" fill="#fff7c2"/>
+            <circle cx="74" cy="16" r="3.5" fill="#fff7c2"/>
+            <circle cx="40" cy="36" r="4" fill="#ff3df0"/>
+          </svg>
+          <img id="mascotImg" src="../aperol/aperol.png" alt="" />
+        </div>
+      </div>
+
+      <svg class="glass-svg" id="glass" viewBox="0 0 600 760" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="glowCyan" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="7" result="blur1"/>
+            <feGaussianBlur stdDeviation="2.5" result="blur2"/>
+            <feMerge>
+              <feMergeNode in="blur1"/>
+              <feMergeNode in="blur2"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+          <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="5" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+          <filter id="glowStrong" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="12" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+
+          <linearGradient id="glassRimGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#7df9ff"/>
+            <stop offset="48%" stop-color="#4ef2ff"/>
+            <stop offset="100%" stop-color="#c06bff"/>
+          </linearGradient>
+          <linearGradient id="glassFillTint" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#60d5ff" stop-opacity="0.16"/>
+            <stop offset="60%" stop-color="#7c3aed" stop-opacity="0.18"/>
+            <stop offset="100%" stop-color="#ff5500" stop-opacity="0.22"/>
+          </linearGradient>
+          <linearGradient id="aperolFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffd13b"/>
+            <stop offset="14%" stop-color="#ff8c00"/>
+            <stop offset="55%" stop-color="#ff4800"/>
+            <stop offset="100%" stop-color="#d61c00"/>
+          </linearGradient>
+          <linearGradient id="aperolBack" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ff9900" stop-opacity="0.82"/>
+            <stop offset="100%" stop-color="#b91c00" stop-opacity="0.9"/>
+          </linearGradient>
+          <radialGradient id="orangeMeat" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fff099"/>
+            <stop offset="40%" stop-color="#ff9d00"/>
+            <stop offset="85%" stop-color="#ff6200"/>
+            <stop offset="100%" stop-color="#ffd269"/>
+          </radialGradient>
+          <linearGradient id="arcLeftGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffd269"/>
+            <stop offset="50%" stop-color="#ff7a29"/>
+            <stop offset="100%" stop-color="#ff3df0"/>
+          </linearGradient>
+          <linearGradient id="arcRightGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#4ef2ff"/>
+            <stop offset="55%" stop-color="#a855f7"/>
+            <stop offset="100%" stop-color="#ff3df0"/>
+          </linearGradient>
+          <linearGradient id="pedestalGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#ff3df0"/>
+            <stop offset="50%" stop-color="#4ef2ff"/>
+            <stop offset="100%" stop-color="#ff3df0"/>
+          </linearGradient>
+          <radialGradient id="pedestalFill" cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stop-color="#581c87" stop-opacity="0.9"/>
+            <stop offset="70%" stop-color="#1e0a42" stop-opacity="0.92"/>
+            <stop offset="100%" stop-color="#12052b" stop-opacity="0.95"/>
+          </radialGradient>
+
+          <clipPath id="bowlClip">
+            <path d="M 192 232
+                     C 178 308, 166 376, 200 426
+                     C 226 462, 266 474, 300 474
+                     C 334 474, 374 462, 400 426
+                     C 434 376, 422 308, 408 232
+                     Z"/>
+          </clipPath>
+        </defs>
+
+        <!-- неонові дуги й кільця навколо -->
+        <g filter="url(#glowSoft)" opacity="0.92">
+          <path d="M 142 325 C 128 388, 150 452, 204 484" fill="none" stroke="url(#arcLeftGrad)" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M 448 265 C 474 335, 462 418, 412 470" fill="none" stroke="url(#arcRightGrad)" stroke-width="5.5" stroke-linecap="round"/>
+          <circle class="orbit-ring" cx="122" cy="145" r="7" fill="none" stroke="#ff9d5c" stroke-width="3"/>
+          <circle class="orbit-ring" cx="164" cy="116" r="4" fill="none" stroke="#ffd27d" stroke-width="2.5"/>
+          <circle class="orbit-ring" cx="96" cy="364" r="11" fill="none" stroke="#ff9d5c" stroke-width="3.5"/>
+          <circle class="orbit-ring" cx="108" cy="306" r="3.5" fill="none" stroke="#ffd27d" stroke-width="2"/>
+          <circle class="orbit-ring" cx="116" cy="416" r="7" fill="none" stroke="#ff62d8" stroke-width="3"/>
+          <circle class="orbit-ring" cx="464" cy="148" r="6.5" fill="none" stroke="#ff9d5c" stroke-width="3"/>
+          <circle class="orbit-ring" cx="469" cy="182" r="4" fill="none" stroke="#c084fc" stroke-width="2.5"/>
+          <circle class="orbit-ring" cx="468" cy="214" r="7" fill="none" stroke="#ff82d8" stroke-width="3"/>
+          <circle class="orbit-ring" cx="478" cy="458" r="10.5" fill="none" stroke="#ff82d8" stroke-width="3.5"/>
+          <circle class="orbit-ring" cx="496" cy="422" r="3.5" fill="none" stroke="#4ef2ff" stroke-width="2"/>
+        </g>
+
+        <!-- скибка апельсина на краю -->
+        <g transform="translate(186, 224) rotate(-22)" filter="url(#glowSoft)">
+          <circle cx="0" cy="0" r="56" fill="#ff7b00" stroke="#ffe184" stroke-width="5"/>
+          <circle cx="0" cy="0" r="48" fill="url(#orangeMeat)" stroke="#fff4cc" stroke-width="2.5"/>
+          <g stroke="#fff3c4" stroke-width="2.6" stroke-linecap="round" opacity="0.9">
+            <line x1="0" y1="-44" x2="0" y2="44"/>
+            <line x1="-44" y1="0" x2="44" y2="0"/>
+            <line x1="-31" y1="-31" x2="31" y2="31"/>
+            <line x1="31" y1="-31" x2="-31" y2="31"/>
+          </g>
+          <circle cx="0" cy="0" r="6" fill="#fff5d6"/>
+        </g>
+
+        <!-- п'єдестал -->
+        <g filter="url(#glowCyan)">
+          <ellipse cx="300" cy="686" rx="158" ry="34" fill="url(#pedestalFill)" stroke="#ff3df0" stroke-width="4"/>
+          <ellipse cx="300" cy="672" rx="154" ry="31" fill="url(#pedestalFill)" stroke="url(#pedestalGrad)" stroke-width="3.5"/>
+          <ellipse cx="300" cy="662" rx="122" ry="22" fill="rgba(22, 10, 56, 0.85)" stroke="#4ef2ff" stroke-width="3.5"/>
+        </g>
+        <!-- ніжка -->
+        <g filter="url(#glowCyan)">
+          <path d="M 278 474
+                   C 286 510, 286 588, 284 646
+                   C 282 658, 250 666, 250 666
+                   L 350 666
+                   C 350 666, 318 658, 316 646
+                   C 314 588, 314 510, 322 474 Z"
+                fill="rgba(78, 242, 255, 0.14)" stroke="url(#glassRimGrad)" stroke-width="5" stroke-linejoin="round"/>
+          <line x1="296" y1="485" x2="294" y2="638" stroke="#bffbff" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+        </g>
+
+        <!-- напис на п'єдесталі (поверх ніжки) -->
+        <text x="300" y="701" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="900" font-size="13" letter-spacing="4" fill="#9dfaff" opacity="0.92" filter="url(#glowSoft)">АПЕРОЛЬ-ГРАДУС</text>
+
+        <!-- скло чаші -->
+        <path d="M 186 226
+                 C 170 308, 158 380, 194 434
+                 C 222 472, 264 482, 300 482
+                 C 336 482, 378 472, 406 434
+                 C 442 380, 430 308, 414 226
+                 Q 300 242, 186 226 Z"
+              fill="url(#glassFillTint)"/>
+
+        <!-- Рідина. Група #lvl рухається по вертикалі й нахиляється з JS (рівень "хитається") -->
+        <g clip-path="url(#bowlClip)">
+          <g id="lvl" transform="translate(0 478)">
+            <path class="wave-back"
+                  d="M 100 6
+                     Q 170 -10, 240 6 T 380 6 T 520 6 T 660 6 T 800 6
+                     L 800 520 L 100 520 Z"
+                  fill="url(#aperolBack)"/>
+
+            <g opacity="0.85">
+              <g class="ice-cube-1">
+                <rect x="218" y="-14" width="38" height="34" rx="8" fill="rgba(255, 246, 224, 0.55)" stroke="#fff7df" stroke-width="2.5"/>
+                <path d="M 224 -8 L 248 -8 L 244 8" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.7"/>
+              </g>
+              <g class="ice-cube-2">
+                <rect x="314" y="-18" width="44" height="38" rx="9" fill="rgba(255, 245, 220, 0.62)" stroke="#ffffff" stroke-width="2.5"/>
+                <path d="M 322 -10 L 348 -10 L 344 10" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.8"/>
+              </g>
+              <g class="ice-cube-3">
+                <rect x="266" y="-8" width="32" height="28" rx="7" fill="rgba(255, 232, 188, 0.45)" stroke="#fff0cc" stroke-width="2"/>
+              </g>
+            </g>
+
+            <path class="wave-front"
+                  d="M 100 10
+                     Q 170 26, 240 10 T 380 10 T 520 10 T 660 10 T 800 10
+                     L 800 520 L 100 520 Z"
+                  fill="url(#aperolFront)"/>
+            <path class="wave-front"
+                  d="M 100 10
+                     Q 170 26, 240 10 T 380 10 T 520 10 T 660 10 T 800 10"
+                  fill="none" stroke="#fff0a6" stroke-width="4" opacity="0.85"/>
+
+            <!-- бульбашки шпріца -->
+            <g id="bubblesGroup" fill="none" stroke="#ffe599" stroke-width="2">
+              <circle class="bubble" style="--dur:3.4s;--del:0.0s" cx="220" cy="185" r="5"/>
+              <circle class="bubble" style="--dur:4.1s;--del:0.7s" cx="252" cy="210" r="3.5"/>
+              <circle class="bubble" style="--dur:3.7s;--del:1.4s" cx="288" cy="220" r="6"/>
+              <circle class="bubble" style="--dur:4.5s;--del:0.3s" cx="316" cy="205" r="4"/>
+              <circle class="bubble" style="--dur:3.2s;--del:2.0s" cx="348" cy="195" r="5.5"/>
+              <circle class="bubble" style="--dur:4.8s;--del:1.1s" cx="378" cy="180" r="3.5"/>
+              <circle class="bubble" style="--dur:3.9s;--del:2.5s" cx="268" cy="175" r="4.5"/>
+              <circle class="bubble" style="--dur:4.3s;--del:1.8s" cx="332" cy="225" r="5"/>
+              <circle class="bubble" style="--dur:3.5s;--del:0.9s" cx="240" cy="195" r="3"/>
+              <circle class="bubble" style="--dur:4.0s;--del:2.8s" cx="302" cy="190" r="3.8"/>
+              <circle class="bubble" style="--dur:3.0s;--del:0.5s" cx="204" cy="215" r="3.2"/>
+              <circle class="bubble" style="--dur:3.6s;--del:1.6s" cx="396" cy="210" r="4"/>
+              <circle class="bubble" style="--dur:4.2s;--del:2.2s" cx="278" cy="228" r="3"/>
+              <circle class="bubble" style="--dur:3.3s;--del:1.0s" cx="362" cy="222" r="3.4"/>
+            </g>
+          </g>
+
+          <!-- порожній келих: лід лежить на дні -->
+          <g id="dryIce" opacity="0.9">
+            <g class="d1">
+              <rect x="226" y="436" width="40" height="34" rx="8" fill="rgba(255, 246, 224, 0.5)" stroke="#fff7df" stroke-width="2.5" transform="rotate(-8 246 453)"/>
+              <path d="M 233 443 L 257 443 L 253 458" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.7"/>
+            </g>
+            <g class="d2">
+              <rect x="304" y="432" width="44" height="38" rx="9" fill="rgba(255, 245, 220, 0.58)" stroke="#ffffff" stroke-width="2.5" transform="rotate(7 326 451)"/>
+              <path d="M 312 441 L 338 441 L 334 461" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.8"/>
+            </g>
+            <g>
+              <rect x="268" y="448" width="32" height="26" rx="7" fill="rgba(255, 232, 188, 0.42)" stroke="#fff0cc" stroke-width="2"/>
+            </g>
+          </g>
+
+          <ellipse cx="300" cy="466" rx="88" ry="22" fill="#ffae00" opacity="0.28" filter="url(#glowStrong)"/>
+        </g>
+
+        <!-- число-відсоток, їде разом з рівнем рідини -->
+        <g id="pctG" transform="translate(300 420)">
+          <text id="pctTxt" x="0" y="0" text-anchor="middle" font-size="78">0<tspan font-size="38" dx="2">%</tspan></text>
+        </g>
+
+        <!-- неоновий контур чаші поверх рідини -->
+        <g filter="url(#glowCyan)">
+          <path d="M 186 226
+                   C 170 308, 158 380, 194 434
+                   C 222 472, 264 482, 300 482
+                   C 336 482, 378 472, 406 434
+                   C 442 380, 430 308, 414 226"
+                fill="none" stroke="url(#glassRimGrad)" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 186 226 Q 300 242, 414 226" fill="none" stroke="#9dfaff" stroke-width="6" stroke-linecap="round"/>
+          <path d="M 186 226
+                   C 170 308, 158 380, 194 434
+                   C 222 472, 264 482, 300 482
+                   C 336 482, 378 472, 406 434
+                   C 442 380, 430 308, 414 226"
+                fill="none" stroke="#eaffff" stroke-width="2" opacity="0.85"/>
+        </g>
+
+        <!-- відблиски на склі -->
+        <path d="M 206 254 C 194 318, 192 372, 218 418" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.34"/>
+        <path d="M 396 254 C 406 312, 404 358, 386 404" fill="none" stroke="#b9f6ff" stroke-width="4" stroke-linecap="round" opacity="0.28"/>
+      </svg>
+    </div>
+
+    <div class="capsules-row">
+      <div class="capsule capsule-left" id="capNick"><span class="cap-text" id="nickText"></span></div>
+      <div class="capsule capsule-right" id="capStatus"><span class="cap-text" id="statusText"></span></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- параметри з адреси ----------
+  var q = new URLSearchParams(location.search);
+  function num(v, d) { var n = parseFloat(v); return isFinite(n) && n > 0 ? n : d; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  var user       = q.get('user') || '';
+  var pctParam   = parseInt(q.get('percent'), 10);
+  var statusText = q.get('status') || '';
+  var holdSec    = num(q.get('hold'), 4);      // скільки секунд тримається результат після наповнення
+  var soundOn    = q.get('sound') !== '0';
+  var stay       = q.get('stay') === '1';      // не ховати результат (для налаштування позиції в OBS)
+  var stamp      = parseInt(q.get('t'), 10);   // мітка часу від Streamer.bot
+
+  var stage = document.getElementById('stage');
+  var core = document.getElementById('core');
+  var lvl = document.getElementById('lvl');
+  var pctG = document.getElementById('pctG');
+  var pctTxt = document.getElementById('pctTxt');
+  var capNick = document.getElementById('capNick');
+  var capStatus = document.getElementById('capStatus');
+  var nickText = document.getElementById('nickText');
+  var statusEl = document.getElementById('statusText');
+  var mascotInner = document.getElementById('mascotInner');
+  var crown = document.getElementById('crownBadge');
+  var fx = document.getElementById('fx');
+  var fxc = fx.getContext('2d');
+
+  window.gradusState = 'idle';
+
+  // масштаб під розмір джерела в OBS
+  function fit() {
+    var s = Math.min(window.innerWidth / 600, window.innerHeight / 760);
+    document.documentElement.style.setProperty('--s', s > 0 ? s : 1);
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
+  document.getElementById('mascotImg').addEventListener('error', function () { this.style.display = 'none'; });
+
+  // ---------- режим очікування ----------
+  if (isNaN(pctParam) || !user) { return; }                              // без параметрів нічого не показуємо
+  if (stamp && Date.now() - stamp > 120000 && !stay) { return; }         // стара адреса (перезапуск OBS) - не програємо
+
+  var pct = clamp(pctParam, 0, 100);
+
+  // ---------- геометрія й час ----------
+  var Y_EMPTY = 478;                 // рівень поверхні, коли склянка порожня
+  var Y_FULL  = 240;                 // рівень поверхні на 100%
+  var T_START = 0.55;                // секунд до початку наповнення
+  var FILL    = 1.8 + 3.2 * pct / 100;  // тривалість наповнення (Streamer.bot чекає 2500 + 32 * percent мс)
+  var T_END   = T_START + FILL;
+
+  if (pct === 0) { stage.classList.add('dry'); }
+
+  // ---------- звук (необов'язковий, тихий) ----------
+  var ac = null;
+  function audio() {
+    if (!soundOn) return null;
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { soundOn = false; return null; }
+    }
+    if (ac.state === 'suspended') { ac.resume().catch(function () {}); }
+    return ac;
+  }
+  function beep(freq, dur, vol, type, delay) {
+    var a = audio(); if (!a) return;
+    var o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + (delay || 0);
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function chime(level) {   // 0 ... 3
+    var sets = [[660, 880], [660, 880, 990], [660, 880, 1100, 1320], [523, 659, 784, 1047, 1319]];
+    sets[level].forEach(function (f, i) { beep(f, 0.5, 0.07, 'sine', i * 0.09); });
+  }
+  var pour = null;
+  function pourStart() {
+    var a = audio(); if (!a) return;
+    var len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    var src = a.createBufferSource(); src.buffer = buf; src.loop = true;
+    var bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.9;
+    var g = a.createGain(); g.gain.value = 0.0001;
+    src.connect(bp); bp.connect(g); g.connect(a.destination);
+    src.start();
+    g.gain.exponentialRampToValueAtTime(0.04, a.currentTime + 0.25);
+    pour = { src: src, bp: bp, g: g, a: a };
+  }
+  function pourUpdate(f, t) {
+    if (!pour) return;
+    pour.bp.frequency.setTargetAtTime(450 + 700 * f, pour.a.currentTime, 0.05);
+    pour.g.gain.setTargetAtTime(0.03 + 0.016 * Math.sin(t * 13), pour.a.currentTime, 0.03);
+  }
+  function pourStop() {
+    if (!pour) return;
+    var t = pour.a.currentTime;
+    try { pour.g.gain.cancelScheduledValues(t); pour.g.gain.setTargetAtTime(0.0001, t, 0.08); pour.src.stop(t + 0.4); } catch (e) {}
+    pour = null;
+  }
+
+  // ---------- частинки ----------
+  var parts = [];
+  function confetti(n, colors) {
+    for (var i = 0; i < n; i++) {
+      var ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, sp = 5 + Math.random() * 9;
+      parts.push({ x: 300 + (Math.random() - 0.5) * 120, y: 330, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+                   g: 0.22, life: 1, decay: 0.006 + Math.random() * 0.008, size: 4 + Math.random() * 6,
+                   color: colors[Math.floor(Math.random() * colors.length)], round: false });
+    }
+  }
+  function frost(n) {
+    for (var i = 0; i < n; i++) {
+      parts.push({ x: 150 + Math.random() * 300, y: 60 + Math.random() * 200, vx: (Math.random() - 0.5) * 0.8, vy: 0.5 + Math.random() * 1.2,
+                   g: 0.005, life: 1, decay: 0.004 + Math.random() * 0.006, size: 2 + Math.random() * 3.5,
+                   color: Math.random() < 0.5 ? '#bff4ff' : '#ffffff', round: true });
+    }
+  }
+  function drawParts() {
+    fxc.clearRect(0, 0, 600, 760);
+    parts = parts.filter(function (p) { return p.life > 0; });
+    parts.forEach(function (p) {
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.99; p.life -= p.decay;
+      fxc.globalAlpha = Math.max(0, p.life);
+      fxc.fillStyle = p.color;
+      if (p.round) { fxc.beginPath(); fxc.arc(p.x, p.y, p.size, 0, 6.2832); fxc.fill(); }
+      else { fxc.fillRect(p.x, p.y, p.size, p.size); }
+    });
+    fxc.globalAlpha = 1;
+  }
+
+  // ---------- підписи ----------
+  nickText.textContent = '@' + user;
+  var st = statusText || '🍹';
+  statusEl.textContent = st;
+  statusEl.style.fontSize = st.length <= 18 ? '17px' : st.length <= 26 ? '15px' : '13px';
+
+  // ---------- головна анімація ----------
+  var t0 = null, revealed = false, finished = false, shownNum = -1;
+  var level = pct >= 100 ? 3 : pct >= 81 ? 2 : pct >= 61 ? 1 : 0;
+
+  function frame(ts) {
+    if (finished) return;
+    if (t0 === null) t0 = ts;
+    var t = (ts - t0) / 1000;
+
+    var x = clamp((t - T_START) / FILL, 0, 1);
+    var e = 0.55 * x + 0.45 * x * x * (3 - 2 * x);
+    var f = pct / 100 * e;
+    var tau = Math.max(0, t - T_END);
+    var amp = 0.45 + 0.55 * Math.sqrt(Math.max(f, 0.05));
+
+    // нахил поверхні: невеликий під час наповнення, великий "плюх" після нього, далі затихає
+    var env = t < T_END ? 1.4 : (1.4 + 6.2 * (1 - Math.exp(-12 * tau))) * Math.exp(-1.1 * tau);
+    env = Math.max(env, 0.5);
+    var ang = env * amp * Math.sin(6.2832 * 0.9 * t);
+    // вертикальний "підстрибок" рівня після того, як налили
+    var dy = t < T_END ? 0 : -9 * amp * Math.exp(-2.2 * tau) * Math.sin(6.2832 * 1.5 * tau);
+    var Y = Y_EMPTY - (Y_EMPTY - Y_FULL) * f + dy;
+
+    lvl.setAttribute('transform', 'translate(0 ' + Y.toFixed(2) + ') rotate(' + ang.toFixed(3) + ' 300 0)');
+
+    // число: росте разом з рівнем, потім гойдається разом з ним
+    var shown = Math.round(f * 100);
+    if (t >= T_END) shown = pct;
+    if (shown !== shownNum) {
+      shownNum = shown;
+      pctTxt.firstChild.nodeValue = String(shown);
+    }
+    var yb = clamp(Y + 100, 345, 440);
+    pctG.setAttribute('transform', 'translate(300 ' + yb.toFixed(2) + ') rotate(' + (ang * 0.55).toFixed(3) + ' 0 -26)');
+
+    if (t > T_START && t < T_END) { pourUpdate(f, t); }
+    if (!revealed && t >= T_END) { reveal(); }
+
+    drawParts();
+    requestAnimationFrame(frame);
+  }
+
+  function reveal() {
+    revealed = true;
+    window.gradusState = 'reveal';
+    pourStop();
+    capStatus.classList.add('show');
+    core.classList.add('pop');
+    chime(level);
+
+    if (pct === 0) {
+      frost(60);
+    } else if (pct <= 20) {
+      confetti(20, ['#ffd966', '#ffffff']);
+    } else if (pct >= 61) {
+      mascotInner.classList.add('celebrate');
+      confetti(pct === 100 ? 170 : pct >= 81 ? 110 : 60, ['#ffd54a', '#ff9f43', '#ff7a29', '#ff3df0', '#4ef2ff', '#ffffff']);
+    }
+    if (pct === 100) { crown.classList.add('show'); }
+
+    if (!stay) { setTimeout(end, holdSec * 1000); }
+  }
+
+  function end() {
+    stage.className = stage.className.replace(/\bin\b/, '').replace(/\bout\b/, '') + ' out';
+    setTimeout(function () {
+      finished = true;
+      window.gradusState = 'done';
+    }, 900);
+  }
+
+  function start() {
+    window.gradusState = 'fill';
+    stage.className = (stage.className + ' in').trim();
+    setTimeout(function () { capNick.classList.add('show'); }, 350);
+    // дзвін льоду на початку
+    setTimeout(function () { beep(2300, 0.07, 0.03, 'triangle'); beep(2900, 0.06, 0.025, 'triangle', 0.09); }, 200);
+    setTimeout(pourStart, T_START * 1000);
+    if (pct === 0) { setTimeout(function () { frost(0); }, 0); }
+    requestAnimationFrame(frame);
+  }
+
+  // чекаємо шрифти, але не довше 1.5 с
+  var started = false;
+  function go() { if (!started) { started = true; start(); } }
+  setTimeout(go, 1500);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(go); } else { go(); }
+})();
+</script>
+</body>
+</html>
