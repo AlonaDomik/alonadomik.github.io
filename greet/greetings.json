@@ -12,8 +12,10 @@
     "media": "https://alonadomik.github.io/greet/media/Banosh.mp4"
   },
   "lucky_yo0u": {
-    "media": "https://alonadomik.github.io/greet/media/Laky.mp4"
-  },"rudvxr": {
+    "media": "https://alonadomik.github.io/greet/media/Laky.mp4",
+    "style": "plain"
+  },
+  "rudvxr": {
     "media": "https://alonadomik.github.io/greet/media/rudvxr.gif",
     "audio": "https://alonadomik.github.io/greet/media/rudvxr.wav"
   },

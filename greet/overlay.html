@@ -7,14 +7,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&family=Pacifico&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
+:root{--off:-1100px}
+#plain{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .4s ease}
+#plain.show{opacity:1}
+#plain video,#plain img{max-width:100%;max-height:100%;object-fit:contain}
 html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:'Nunito',Arial,sans-serif}
 body.tst{background:#241a3a repeating-conic-gradient(#2c2145 0 25%,#241a3a 0 50%) 0 0/40px 40px}
 #scene{position:absolute;left:50%;top:50%;width:1672px;height:941px;transform-origin:50% 50%;visibility:hidden}
-#card{position:absolute;inset:0;transform:translateY(-1100px)}
+#card{position:absolute;inset:0;transform:translateY(var(--off))}
 #card.drop{animation:drop 1.5s cubic-bezier(.3,.7,.4,1) both}
 #card.leave{animation:leave .9s cubic-bezier(.6,0,.9,.5) both}
-@keyframes drop{0%{transform:translateY(-1100px)}55%{transform:translateY(0)}70%{transform:translateY(-34px)}85%{transform:translateY(0)}93%{transform:translateY(-9px)}100%{transform:translateY(0)}}
-@keyframes leave{0%{transform:translateY(0)}100%{transform:translateY(-1100px)}}
+@keyframes drop{0%{transform:translateY(var(--off))}55%{transform:translateY(0)}70%{transform:translateY(calc(var(--off)*.031))}85%{transform:translateY(0)}93%{transform:translateY(calc(var(--off)*.008))}100%{transform:translateY(0)}}
+@keyframes leave{0%{transform:translateY(0)}100%{transform:translateY(var(--off))}}
 #frame{position:absolute;left:0;top:0;width:1672px;height:941px;display:block;z-index:3;pointer-events:none}
 #vbox{position:absolute;left:700px;top:288px;width:624px;height:422px;z-index:5;overflow:hidden;background:#0a0610}
 #vin{position:absolute;inset:0;background:#000;transform:scaleY(.012);transform-origin:50% 50%}
@@ -42,6 +46,7 @@ body.tst{background:#241a3a repeating-conic-gradient(#2c2145 0 25%,#241a3a 0 50%
 </style>
 </head>
 <body>
+<div id="plain"></div>
 <div id="scene">
  <div id="card">
   <div id="vbox"><div id="vin"><video id="media" playsinline></video><img id="pic" alt="" hidden><div id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
@@ -65,9 +70,16 @@ const DEBUG=q.has('debug');
 function dbg(t){if(!DEBUG)return;const d=$('dbg');d.hidden=false;d.textContent=new Date().toLocaleTimeString()+'  '+t+'\n'+d.textContent.split('\n').slice(0,5).join('\n')}
 
 /* масштаб під будь-який розмір вікна або джерела в OBS */
+/* style=tv (за замовчуванням): телевізор у кутку; style=plain: файл на весь екран, як раніше.
+   size=20 - ширина телевізора у % від ширини джерела; corner=br|bl|tr|tl - куток */
+const STYLE=(q.get('style')||'tv').toLowerCase()==='plain'?'plain':'tv';
+const SIZE=(parseFloat(q.get('size'))||20)/100, CORNER=(q.get('corner')||'br').toLowerCase(), MARGIN=12;
 function fit(){
-  const s=Math.min(innerWidth/1672,innerHeight/941);
-  $('scene').style.transform='translate(-50%,-50%) scale('+s+')';
+  const sc=$('scene').style;
+  const s=SIZE*innerWidth/1672, w=1672*s, h=941*s;
+  const x=CORNER.includes('l')?MARGIN:innerWidth-w-MARGIN, y=CORNER.includes('t')?MARGIN:innerHeight-h-MARGIN;
+  sc.left=x+'px';sc.top=y+'px';sc.transformOrigin='0 0';sc.transform='scale('+s+')';
+  document.documentElement.style.setProperty('--off',(CORNER.includes('t')?-1100:1100)+'px');
 }
 addEventListener('resize',fit);fit();
 
@@ -86,7 +98,7 @@ function reset(){
   if(aud){aud.pause();aud=null}
   const v=$('media');v.pause();v.onended=null;
   $('card').className='';$('vin').className='';$('txt').className='';
-  $('card').style.transform='translateY(-1100px)';
+  $('card').style.transform='translateY(var(--off))';$('plain').classList.remove('show');$('plain').innerHTML='';
   $('scene').style.visibility='hidden';
   busy=false;
 }
@@ -98,8 +110,29 @@ function leave(){
 let onDone=()=>{};
 
 /* показ: m = {type:'video'|'image'|'none', url}, audioUrl, nick, maxSec */
+function leavePlain(){clearAll();$('plain').classList.remove('show');at(500,()=>{reset();dbg('сховано');onDone()})}
+function showPlain(m,audioUrl,maxSec){
+  const st=$('plain');
+  if(m.type==='video'){
+    const v=document.createElement('video');v.src=m.url;v.playsInline=true;v.autoplay=true;
+    v.onended=()=>at(600,leavePlain);
+    v.onerror=()=>{dbg('не вдалося відкрити відео');at(500,leavePlain)};
+    st.appendChild(v);st.classList.add('show');
+    v.play().then(()=>dbg('відео грає')).catch(e=>{dbg('play() відхилено: '+e.name);at(500,leavePlain)});
+  }else{
+    if(m.type==='image'){const i=document.createElement('img');i.src=m.url;i.onerror=()=>{dbg('не вдалося відкрити фото');at(500,leavePlain)};st.appendChild(i);st.classList.add('show');dbg('фото показано')}
+    if(audioUrl){
+      aud=new Audio(audioUrl);aud.onended=()=>at(600,leavePlain);
+      aud.onerror=()=>{dbg('не вдалося відкрити звук');at(500,leavePlain)};
+      aud.play().catch(e=>{dbg('звук відхилено: '+e.name);at(500,leavePlain)});
+    }else at(6000,leavePlain);
+  }
+  if(maxSec>0)at(maxSec*1000,leavePlain);
+  at(180000,leavePlain);
+}
 function show(m,audioUrl,nick,maxSec){
   reset();busy=true;
+  if(STYLE==='plain'){showPlain(m,audioUrl,maxSec);return}
   const name=(nick||'Глядач').trim().replace(/^@/,'');
   $('nm').textContent='@'+name;
   $('nm').style.fontSize=Math.max(30,Math.min(66,560/((name.length+1)*0.6)))+'px';
