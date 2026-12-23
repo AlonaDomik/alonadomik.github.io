@@ -1,247 +1,165 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<title>Персональні привітання</title>
+<title>Aperol TV - AlonaDomik</title>
+<meta name="claude:search" content="Оверлей привітання для стріму Twitch: прозора неонова рамка з шпіцом у навушниках і ретро-телевізором Aperol TV. У екран вставляється відео, фото чи еквалайзер, на плашці нік гостя і напис «завітав до зграї». Параметри береться з адреси, є тестова панель.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&family=Pacifico&display=swap" rel="stylesheet">
 <style>
-  html, body {
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    background: transparent;
-    overflow: hidden;
-  }
-  #stage {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    transition: opacity 0.4s ease;
-  }
-  #stage.show { opacity: 1; }
-  #stage video, #stage img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-  }
-  #debug {
-    position: fixed;
-    left: 8px;
-    top: 8px;
-    z-index: 10;
-    max-width: 95%;
-    padding: 6px 8px;
-    background: rgba(0, 0, 0, 0.75);
-    color: #fff;
-    font: 14px/1.3 monospace;
-    white-space: pre-wrap;
-  }
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:'Nunito',Arial,sans-serif}
+body.tst{background:#241a3a repeating-conic-gradient(#2c2145 0 25%,#241a3a 0 50%) 0 0/40px 40px}
+#scene{position:absolute;left:50%;top:50%;width:1672px;height:941px;transform-origin:50% 50%;visibility:hidden}
+#card{position:absolute;inset:0;transform:translateY(-1100px)}
+#card.drop{animation:drop 1.5s cubic-bezier(.3,.7,.4,1) both}
+#card.leave{animation:leave .9s cubic-bezier(.6,0,.9,.5) both}
+@keyframes drop{0%{transform:translateY(-1100px)}55%{transform:translateY(0)}70%{transform:translateY(-34px)}85%{transform:translateY(0)}93%{transform:translateY(-9px)}100%{transform:translateY(0)}}
+@keyframes leave{0%{transform:translateY(0)}100%{transform:translateY(-1100px)}}
+#frame{position:absolute;left:0;top:0;width:1672px;height:941px;display:block;z-index:3;pointer-events:none}
+#vbox{position:absolute;left:700px;top:288px;width:624px;height:422px;z-index:5;overflow:hidden;background:#0a0610}
+#vin{position:absolute;inset:0;background:#000;transform:scaleY(.012);transform-origin:50% 50%}
+#vin.on{animation:crt .7s ease-out both}
+@keyframes crt{0%{transform:scale(1,.012);background:#fff}35%{transform:scale(1,.012);background:#fff}100%{transform:scale(1,1);background:#000}}
+#vin video,#vin img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#vin::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 70px rgba(10,4,24,.7)}
+#eq{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;gap:26px;padding:0 90px 110px;background:#0b0813}
+#eq i{width:40px;border-radius:12px;background:#F2701A;height:30%;animation:eqb .9s ease-in-out infinite alternate}
+#eq i:nth-child(3n){background:#7F77DD}
+#eq i:nth-child(2n){animation-duration:.6s}
+#eq i:nth-child(5n){animation-duration:1.2s}
+@keyframes eqb{0%{height:12%}100%{height:80%}}
+#txt{position:absolute;left:322px;top:672px;width:600px;height:140px;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0}
+#txt.in{animation:tin .8s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes tin{0%{opacity:0;transform:scale(.88)}100%{opacity:1;transform:scale(1)}}
+#nm{font-weight:800;color:#fff;line-height:1.05;white-space:nowrap;text-shadow:0 0 14px rgba(139,108,240,.95),0 0 4px rgba(0,0,0,.6)}
+#sub{font-family:'Pacifico',cursive;font-size:44px;color:#FFC247;line-height:1.15;margin-top:4px;text-shadow:0 0 8px rgba(242,112,26,.95),0 0 24px rgba(242,112,26,.5)}
+#panel{position:fixed;top:12px;left:12px;background:#201039;color:#fff;padding:12px;border-radius:10px;z-index:9;font-size:14px;max-width:330px;border:1px solid #5a4a96}
+#panel button,#panel input{margin:4px 4px 4px 0;padding:6px;font:inherit}
+#panel small{display:block;color:#B9B0E6;margin-top:6px;line-height:1.35}
+#dbg{position:fixed;left:8px;bottom:8px;z-index:9;background:rgba(0,0,0,.75);color:#fff;font:13px/1.3 monospace;padding:5px 8px;border-radius:6px;white-space:pre-wrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){#card.drop,#card.leave,#txt.in,#vin.on{animation-duration:.01s}}
 </style>
 </head>
 <body>
-<div id="stage"></div>
+<div id="scene">
+ <div id="card">
+  <div id="vbox"><div id="vin"><video id="media" playsinline></video><img id="pic" alt="" hidden><div id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+  <img id="frame" src="frame.png" alt="">
+  <div id="txt"><div id="nm">@Nickname</div><div id="sub">завітав до зграї</div></div>
+ </div>
+</div>
+
+<div id="panel" hidden>
+ <b>Тест Aperol TV</b><br>
+ <input id="nick" value="ebanosh" placeholder="Нік" size="14"><br>
+ <input id="file" type="file" accept="video/*,image/*,audio/*" multiple><br>
+ <button id="play">Показати</button><button id="stop">Сховати</button>
+ <small>Можна вибрати відео, або фото чи гіфку, або звук. Гіфку можна разом зі звуком.</small>
+</div>
+<div id="dbg" hidden></div>
 
 <script>
-// ===== НАЛАШТУВАННЯ =====
-const PARAMS = new URLSearchParams(location.search);
-// Адреса WebSocket-сервера Streamer.bot. Якщо Streamer.bot на іншому ПК,
-// додайте до адреси оверлея ?ws=192.168.0.18:8080 (IP того ПК, де Streamer.bot)
-const WS_URL = PARAMS.get("ws") ? "ws://" + PARAMS.get("ws") + "/" : "ws://127.0.0.1:8080/";
-const DEFAULT_IMAGE_SECONDS = 6;          // скільки показувати фото, якщо duration не вказано
-const MAX_SECONDS = 30;                   // страховка: більше цього часу ніщо не грає
-// ========================
+const $=id=>document.getElementById(id), q=new URLSearchParams(location.search);
+const DEBUG=q.has('debug');
+function dbg(t){if(!DEBUG)return;const d=$('dbg');d.hidden=false;d.textContent=new Date().toLocaleTimeString()+'  '+t+'\n'+d.textContent.split('\n').slice(0,5).join('\n')}
 
-// Діагностика: додайте до адреси ?debug=1 і в куті з'явиться панель зі статусом
-const DEBUG = PARAMS.has("debug");
+/* масштаб під будь-який розмір вікна або джерела в OBS */
+function fit(){
+  const s=Math.min(innerWidth/1672,innerHeight/941);
+  $('scene').style.transform='translate(-50%,-50%) scale('+s+')';
+}
+addEventListener('resize',fit);fit();
 
-const stage = document.getElementById("stage");
-const queue = [];
-let busy = false;
-let currentAudio = null;
+/* форма скла телевізора (координати картинки 1672x941), кути трохи заокруглені */
+const GLASS=[[712,375],[722,338],[742,312],[775,296],[1250,292],[1295,300],[1312,330],[1318,372],[1318,640],[1308,672],[1278,695],[1240,703],[1068,706],[1058,690],[1040,672],[900,682],[872,660],[800,654],[712,646]];
+function chaikin(p,n){for(let k=0;k<n;k++){const r=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];r.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]])}p=r}return p}
+const OX=700,OY=288;
+$('vbox').style.clipPath='polygon('+chaikin(GLASS,2).map(p=>(p[0]-OX).toFixed(1)+'px '+(p[1]-OY).toFixed(1)+'px').join(',')+')';
 
-let debugBox = null;
-const debugLines = [];
-if (DEBUG) {
-  debugBox = document.createElement("div");
-  debugBox.id = "debug";
-  document.body.appendChild(debugBox);
+/* стан */
+let busy=false,timers=[],aud=null,objs=[];
+function at(ms,f){timers.push(setTimeout(f,ms))}
+function clearAll(){timers.forEach(clearTimeout);timers=[]}
+function reset(){
+  clearAll();
+  if(aud){aud.pause();aud=null}
+  const v=$('media');v.pause();v.onended=null;
+  $('card').className='';$('vin').className='';$('txt').className='';
+  $('card').style.transform='translateY(-1100px)';
+  $('scene').style.visibility='hidden';
+  busy=false;
+}
+function leave(){
+  clearAll();
+  $('card').className='leave';
+  at(1000,()=>{reset();dbg('сховано');onDone()});
+}
+let onDone=()=>{};
+
+/* показ: m = {type:'video'|'image'|'none', url}, audioUrl, nick, maxSec */
+function show(m,audioUrl,nick,maxSec){
+  reset();busy=true;
+  const name=(nick||'Глядач').trim().replace(/^@/,'');
+  $('nm').textContent='@'+name;
+  $('nm').style.fontSize=Math.max(30,Math.min(66,560/((name.length+1)*0.6)))+'px';
+  const v=$('media'),pic=$('pic');
+  v.hidden=m.type!=='video';pic.hidden=m.type!=='image';
+  $('eq').style.display=m.type==='none'?'flex':'none';
+  if(m.type==='video')v.src=m.url;
+  if(m.type==='image')pic.src=m.url;
+  $('scene').style.visibility='visible';
+  void $('card').offsetWidth;
+  $('card').style.transform='';$('card').className='drop';
+  at(900,()=>{$('txt').className='in'});
+  at(1500,()=>{$('vin').className='on'});
+  at(1900,()=>{
+    if(m.type==='video'){
+      v.muted=false;v.currentTime=0;
+      const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{})});
+      v.onended=()=>{at(1200,leave)};
+      v.onerror=()=>{dbg('не вдалося відкрити відео');at(1500,leave)};
+      dbg('відео грає');
+    }else if(audioUrl){
+      aud=new Audio(audioUrl);
+      aud.onended=()=>{at(1200,leave)};
+      aud.onerror=()=>{dbg('не вдалося відкрити звук');at(1500,leave)};
+      const p=aud.play();if(p&&p.catch)p.catch(()=>at(6000,leave));
+      dbg('звук грає');
+    }else{at(6000,leave)}
+  });
+  if(maxSec>0)at((2000+maxSec*1000),leave);          // обмеження тривалості (duration)
+  at(180000,leave);                                    // страховка: не довше 3 хвилин
 }
 
-function dbg(text) {
-  if (!DEBUG) return;
-  debugLines.unshift(new Date().toLocaleTimeString() + "  " + text);
-  debugLines.length = Math.min(debugLines.length, 8);
-  debugBox.textContent = debugLines.join("\n");
+/* режим OBS: параметри з адреси (їх підставляє Streamer.bot) */
+const urlVideo=q.get('media')&&/\.(mp4|webm|mov|m4v)(\?|$)/i.test(q.get('media'))?q.get('media'):(q.get('video')||'');
+const urlImage=(q.get('media')&&!urlVideo)?q.get('media'):'';
+const urlAudio=q.get('audio')||'';
+const urlNick=q.get('user')||q.get('nick')||'';
+if(urlVideo||urlImage||urlAudio){
+  const t=q.get('t');let skip=false;
+  try{if(t){skip=localStorage.getItem('aperol_last')===t;localStorage.setItem('aperol_last',t)}}catch(e){}
+  if(!skip){
+    const type=urlVideo?'video':(urlImage?'image':'none');
+    show({type,url:urlVideo||urlImage},urlVideo?'':urlAudio,urlNick,Number(q.get('duration'))||0);
+  }else dbg('це привітання вже було, пропускаю');
 }
 
-function isVideo(url) {
-  return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url);
-}
-
-function enqueue(item) {
-  queue.push(item);
-  next();
-}
-
-function next() {
-  if (busy || queue.length === 0) return;
-  busy = true;
-  play(queue.shift());
-}
-
-function finish() {
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio = null;
-  }
-  stage.classList.remove("show");
-  setTimeout(() => {
-    stage.innerHTML = "";
-    busy = false;
-    next();
-  }, 500);
-}
-
-function play(item) {
-  stage.innerHTML = "";
-  let finished = false;
-  const end = () => {
-    if (finished) return;
-    finished = true;
-    finish();
+/* тестова панель: ?test */
+if(q.has('test')||window.APEROL_TEST){
+  $('panel').hidden=false;document.body.classList.add('tst');
+  $('stop').onclick=()=>reset();
+  $('play').onclick=()=>{
+    const fs=[...$('file').files];
+    let v=null,i=null,a=null;
+    fs.forEach(f=>{const u=URL.createObjectURL(f);objs.push(u);
+      if(f.type.startsWith('video')&&!v)v=u;else if(f.type.startsWith('image')&&!i)i=u;else if(f.type.startsWith('audio')&&!a)a=u});
+    if(v)show({type:'video',url:v},'',$('nick').value,0);
+    else if(i)show({type:'image',url:i},a||'',$('nick').value,0);
+    else if(a)show({type:'none',url:''},a,$('nick').value,0);
+    else if(window.DEMO_VIDEO)show({type:'video',url:window.DEMO_VIDEO},'',$('nick').value,0);
   };
-  setTimeout(end, MAX_SECONDS * 1000);
-
-  const media = item.media || "";
-  const seconds = Number(item.duration) || 0;
-
-  // 1) Відео (звук іде з самого відео)
-  if (media && isVideo(media)) {
-    const v = document.createElement("video");
-    v.src = media;
-    v.autoplay = true;
-    v.playsInline = true;
-    v.onended = end;
-    v.onerror = () => { dbg("ПОМИЛКА відео: файл не знайдено або формат не підтримується"); end(); };
-    stage.appendChild(v);
-    stage.classList.add("show");
-    v.play()
-      .then(() => dbg("відео грає"))
-      .catch((err) => { dbg("відео: play() відхилено: " + err.name); end(); });
-    if (seconds) setTimeout(end, seconds * 1000);
-    return;
-  }
-
-  // 2) Фото / гіф (за бажанням разом з окремим аудіо)
-  if (media) {
-    const img = document.createElement("img");
-    img.src = media;
-    img.onerror = () => { dbg("ПОМИЛКА фото: файл не знайдено"); end(); };
-    stage.appendChild(img);
-    stage.classList.add("show");
-    dbg("фото показано");
-  }
-
-  if (item.audio) {
-    const a = new Audio(item.audio);
-    currentAudio = a;
-    a.onerror = () => {
-      dbg("ПОМИЛКА аудіо, код " + (a.error ? a.error.code : "?") +
-          " (4 = файл не знайдено або формат не підтримується)");
-      end();
-    };
-    if (!seconds) a.onended = end;
-    a.play()
-      .then(() => dbg("аудіо грає"))
-      .catch((err) => { dbg("аудіо: play() відхилено: " + err.name); end(); });
-  }
-
-  if (seconds || !item.audio) {
-    setTimeout(end, (seconds || DEFAULT_IMAGE_SECONDS) * 1000);
-  }
-}
-
-function connect() {
-  dbg("підключаюсь до " + WS_URL);
-  const ws = new WebSocket(WS_URL);
-  ws.onopen = () => {
-    dbg("WebSocket підключено, підписуюсь на General.Custom");
-    // Streamer.bot надсилає custom-повідомлення тільки тим, хто на них підписався
-    ws.send(JSON.stringify({
-      request: "Subscribe",
-      id: "personal-greeting",
-      events: { General: ["Custom"] }
-    }));
-  };
-  ws.onmessage = (e) => {
-    let msg;
-    try { msg = JSON.parse(e.data); } catch (err) { return; }
-    if (!msg) return;
-
-    // Відповідь на запит підписки
-    if (msg.id === "personal-greeting") {
-      dbg(msg.status === "ok" ? "підписка на General.Custom: ok" : "підписка НЕ вдалась: " + e.data);
-      return;
-    }
-
-    // Custom-повідомлення приходить в обгортці: { event: {source, type}, data: {...} }
-    let payload = null;
-    if (msg.event && msg.event.source === "General" && msg.event.type === "Custom") {
-      payload = msg.data;
-    } else if (msg.source === "personalGreeting") {
-      payload = msg;
-    }
-    if (typeof payload === "string") {
-      try { payload = JSON.parse(payload); } catch (err) { payload = null; }
-    }
-
-    if (payload && payload.source === "personalGreeting") {
-      dbg("отримано привітання для " + payload.user);
-      enqueue(payload);
-    }
-  };
-  ws.onclose = () => {
-    dbg("WebSocket не підключений, повтор через 3 с");
-    setTimeout(connect, 3000);
-  };
-  ws.onerror = () => ws.close();
-}
-
-// Режим 1 (рекомендований): Streamer.bot через своє підключення до OBS підставляє в URL джерела
-//   ?media=...&audio=...&duration=...&t=...  - сторінка відтворює привітання і більше нічого не робить.
-// Режим 2: якщо в URL є ?ws=IP:порт - сторінка слухає WebSocket-сервер Streamer.bot.
-const directMedia = PARAMS.get("media") || "";
-const directAudio = PARAMS.get("audio") || "";
-
-if (directMedia || directAudio) {
-  // Захист від повтору: той самий запуск (параметр t) не відтворюється двічі,
-  // наприклад після перезапуску OBS чи оновлення сторінки
-  const t = PARAMS.get("t");
-  let alreadyPlayed = false;
-  try {
-    if (t) {
-      alreadyPlayed = localStorage.getItem("pg_last") === t;
-      localStorage.setItem("pg_last", t);
-    }
-  } catch (err) {}
-
-  if (alreadyPlayed) {
-    dbg("це привітання вже відтворено, пропускаю");
-  } else {
-    dbg("режим URL: " + (PARAMS.get("user") || "гість"));
-    enqueue({
-      user: PARAMS.get("user") || "",
-      media: directMedia,
-      audio: directAudio,
-      duration: Number(PARAMS.get("duration")) || 0
-    });
-  }
-} else if (PARAMS.has("ws")) {
-  connect();
-} else {
-  dbg("очікую привітання (режим URL)");
 }
 </script>
 </body>
