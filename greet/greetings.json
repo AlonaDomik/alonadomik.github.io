@@ -7,7 +7,7 @@
     "style": "plain"
   },
   "dimon_domik": {
-    "audio": "https://alonadomik.github.io/greet/media/Poganiy.wav"
+    "media": "https://alonadomik.github.io/greet/media/Poganiy.wav"
   },
   "ebanosh": {
     "media": "https://alonadomik.github.io/greet/media/Banosh.mp4"
