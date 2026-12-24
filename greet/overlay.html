@@ -167,8 +167,9 @@ function show(m,audioUrl,nick,maxSec){
 
 /* режим OBS: параметри з адреси (їх підставляє Streamer.bot) */
 const urlVideo=q.get('media')&&/\.(mp4|webm|mov|m4v)(\?|$)/i.test(q.get('media'))?q.get('media'):(q.get('video')||'');
-const urlImage=(q.get('media')&&!urlVideo)?q.get('media'):'';
-const urlAudio=q.get('audio')||'';
+const urlImage=(q.get('media')&&!urlVideo&&!/\.(wav|mp3|ogg|m4a|aac|flac)(\?|$)/i.test(q.get('media')))?q.get('media'):'';
+const AUD_RE=/\.(wav|mp3|ogg|m4a|aac|flac)(\?|$)/i;
+const urlAudio=q.get('audio')||(AUD_RE.test(q.get('media')||'')?q.get('media'):'');
 const urlNick=q.get('user')||q.get('nick')||'';
 if(urlVideo||urlImage||urlAudio){
   const t=q.get('t');let skip=false;
