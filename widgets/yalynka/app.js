@@ -1,6 +1,6 @@
 /* Ялинка зграї: приймання подій зі Streamer.bot і збереження стану.
    Події приходять через OBS (obs-browser, vendor-запит emit_event):
-     alona-tree — від дії «Ялинка зграї» (чат, стріки, сабки, команда, старт і кінець ефіру)
+     alona-tree — від дії «Ялинка зграї» (чат, стріки, сабки, бітси, команда, старт і кінець ефіру)
      alona-goal — від донат-цілі: з неї беремо донати, окремо нічого налаштовувати не треба */
 (function () {
   'use strict';
@@ -8,18 +8,19 @@
   const DONATE_MIN = 100;      // від цієї суми донат вішається на ялинку (скляна куля)
   const DONATE_BIG = 500;      // від цієї суми — великий келих шпріца
   const DONATE_HUGE = 1000;    // від цієї суми — келих ще більший
+  const BITS_MIN = 100;        // від цієї кількості бітсів вішається кришталь; менші суми одного глядача додаються
   const ORANGE_EVERY = 30;     // повідомлень за стрім до апельсинової скибочки
   const RECONNECT_MIN = 20;    // якщо ефір перервався менш ніж на стільки хвилин, прикраси лишаються
 
   const q = new URLSearchParams(location.search), KEY = 'alona_yalynka_v1', now = () => Date.now(), MIN = 60000;
-  let st = { started: 0, stopped: 0, last: 0, count: {}, best: 0, don: [], ball: 1, tree: null }, timer = 0;
+  let st = { started: 0, stopped: 0, last: 0, count: {}, best: 0, bits: {}, don: [], ball: 1, tree: null }, timer = 0;
 
   const tree = window.Tree(document.getElementById('cv'), {
     sound: q.get('sound') !== '0', crowd: Math.max(2, parseInt(q.get('crowd'), 10) || 10), onChange: () => save()
   });
   function save() { clearTimeout(timer); timer = setTimeout(write, 600); }
   function write() { if (q.get('demo')) return; try { st.tree = tree.save(); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
-  function wipe() { tree.clear(); st.count = {}; st.best = 0; st.ball = 1; save(); }
+  function wipe() { tree.clear(); st.count = {}; st.bits = {}; st.best = 0; st.ball = 1; save(); }
 
   // ---------- відновлення: лише в межах того самого ефіру ----------
   try {
@@ -49,6 +50,13 @@
     gift(d) {
       const nick = str(d.n) || 'Анонім', v = Math.max(1, Math.round(num(d.v)));
       tree.hang({ type: 'gift', n: v, nick }, [nick, v === 1 ? 'подарункова сабка' : `подарункові сабки ×${v}`, v >= 5 ? 'Ого, ще й під ялинку!' : 'Вішаю подаруночок!']);
+    },
+    bits(d) {
+      const v = Math.round(num(d.v)), id = str(d.id).toLowerCase(), nick = str(d.n) || 'Анонім'; if (v < 1) return;
+      if (id) { tree.light(id, nick, str(d.c)); tree.spark(id); }
+      const key = id || '?', sum = (st.bits[key] || 0) + v; if (sum < BITS_MIN) { st.bits[key] = sum; return; }
+      st.bits[key] = 0; const c = sum >= 1000 ? 2 : sum >= 500 ? 1 : 0, k = sum >= 5000 ? 1.6 : [.95, 1.18, 1.42][c];
+      tree.hang({ type: 'crystal', c, k, nick }, [nick, `${sum.toLocaleString('uk-UA')} ${plural(sum, 'бітс', 'бітси', 'бітсів')}`, 'Вішаю кришталь!']);
     },
     donate(d) {
       const nick = str(d.n) || 'Анонім', v = num(d.v); if (v < DONATE_MIN) return;

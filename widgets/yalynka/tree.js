@@ -76,6 +76,7 @@ window.Tree = function (cv, opt = {}) {
     [[-12, -3, -.5], [-4.6, -9.5, -.15], [4.6, -9.5, .15], [12, -3, .5]].forEach(([a, b, r]) => { g.moveTo(x + a * k, y + b * k); g.ellipse(x + a * k, y + b * k, 3.7 * k, 5 * k, r, 0, TAU); });
   }
   const BALL = [['#ff9a52', '#f2400f', '#a81a0a'], ['#ff8ad8', '#d81b98', '#8a0f78'], ['#8fe9ff', '#1b8fe0', '#1548a8'], ['#ffe79a', '#eda312', '#b06a08'], ['#d3a5ff', '#7d35e0', '#4a18a0']];
+  const GEM = [['#ecd9ff', '#a866ff', '#5b22b8'], ['#dcfffa', '#35d6cb', '#0c7c8c'], ['#ffe3ee', '#ff5a9c', '#a8125a']], GEMGLOW = ['#b98bff', '#5ff0e4', '#ff7fb4'];
   const make = {
     ball: o => sprite('ball' + (o.c || 0), 92, 108, g => {
       const [a, b, d] = BALL[o.c || 0], x = 46, y = 63, r = 38;
@@ -122,6 +123,17 @@ window.Tree = function (cv, opt = {}) {
       g.fillStyle = '#ff7a1a'; g.beginPath(); g.arc(46, 32, 6, 0, TAU); g.fill();
       if (o.n > 1) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(22, 62, 48, 27, 13); g.fill(); g.fillStyle = '#4a14a8'; g.font = '900 20px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×' + o.n, 46, 77); }
     }),
+    // кришталь за бітси: c — колір (0 фіолетовий, 1 бірюзовий, 2 рожевий)
+    crystal: o => sprite('crystal' + (o.c || 0), 84, 140, g => {
+      const [a, b, d] = GEM[o.c || 0], P = { t: [42, 30], l1: [20, 46], r1: [64, 46], l2: [14, 80], r2: [70, 80], ml: [32, 52], mr: [54, 50], nl: [30, 86], nr: [56, 84], e: [42, 134] };
+      const f = (c, ...k) => { g.fillStyle = g.strokeStyle = c; g.lineWidth = .8; g.beginPath(); k.forEach((n, i) => g[i ? 'lineTo' : 'moveTo'](...P[n])); g.closePath(); g.fill(); g.stroke(); };
+      f(b, 't', 'l1', 'ml'); f(a, 't', 'ml', 'mr'); f(b, 't', 'mr', 'r1');
+      f(lg(g, 14, 46, 32, 86, b, d), 'l1', 'l2', 'nl', 'ml'); f(lg(g, 30, 50, 56, 86, '#ffffff', a, b), 'ml', 'nl', 'nr', 'mr'); f(lg(g, 70, 46, 54, 86, a, b), 'mr', 'nr', 'r2', 'r1');
+      f(d, 'l2', 'e', 'nl'); f(lg(g, 0, 84, 0, 134, a, b, d), 'nl', 'e', 'nr'); f(lg(g, 0, 80, 0, 134, b, d), 'nr', 'e', 'r2');
+      g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.3; g.beginPath(); [['t', 'ml', 'nl', 'e'], ['t', 'mr', 'nr', 'e'], ['ml', 'mr'], ['nl', 'nr']].forEach(k => k.forEach((n, i) => g[i ? 'lineTo' : 'moveTo'](...P[n]))); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.moveTo(24, 50); g.lineTo(28, 53); g.lineTo(25, 74); g.lineTo(20, 76); g.closePath(); g.fill();
+      cap(g, 42, 24);
+    }),
     star: o => sprite('star' + (o.off ? 0 : 1), 150, 150, g => {
       const P = (r, i) => [75 + Math.cos(-Math.PI / 2 + i * Math.PI / 5) * r, 78 + Math.sin(-Math.PI / 2 + i * Math.PI / 5) * r];
       const A = o.off ? ['#9d92c4', '#6f649c'] : ['#fff0a0', '#f79a0c'];
@@ -138,7 +150,7 @@ window.Tree = function (cv, opt = {}) {
     }
     g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.ellipse(-14, -20, 9, 4, -.7, 0, TAU); g.fill();
   }
-  const SIZE = { ball: .92, glass: .84, orange: .74, cookie: .82, gift: .84, star: 1 };
+  const SIZE = { ball: .92, glass: .84, orange: .74, cookie: .82, gift: .84, crystal: .86, star: 1 };
 
   // ---------- світіння ----------
   const glows = {};
@@ -241,7 +253,7 @@ window.Tree = function (cv, opt = {}) {
       else if (!job.done) {
         job.done = true; job.p = 2; changed(); hop = t; happy = t + 2.2; const it = job.it; it.t = t; it.tag = t;
         if (it.type === 'star') { topStar = it; burst(CX, SY, 90, ['#fff3b0', '#ffc53a', '#fff', '#ff7e29'], 420); blaze = Math.max(blaze, 2.5); chime([523, 659, 784, 1047, 1319]); }
-        else { job.to.item = it; burst(job.to.x, job.to.y + 34, it.type === 'glass' ? 60 : 30, ['#fff', '#ffe9a0', '#ff9f6b', '#ff8ae0', '#8fe9ff'], it.type === 'glass' ? 330 : 230); chime(it.type === 'glass' ? [659, 784, 988, 1319] : [784, 988, 1175]); }
+        else { job.to.item = it; burst(job.to.x, job.to.y + 34, it.type === 'glass' || it.type === 'crystal' ? 60 : 30, ['#fff', '#ffe9a0', '#ff9f6b', '#ff8ae0', '#8fe9ff'], it.type === 'glass' ? 330 : 230); chime(it.type === 'glass' ? [659, 784, 988, 1319] : [784, 988, 1175]); }
         if (it.type === 'gift' && it.n >= 5) pile = Math.min(4, pile + 1);
       } else if (e > 1.5 + F + 2.3) job = null;
     }
@@ -251,7 +263,7 @@ window.Tree = function (cv, opt = {}) {
     if (chorusT) { const e = t - chorusT.t; dim = 0; if (e < 5 && Math.random() < dt * 5) burst(rnd(400, 980), rnd(-40, 700), 14, COLS, 240); if (e > 1.5 && !chorusT.hop) { chorusT.hop = true; hop = t; } if (e > 7) chorusT = null; }
     blaze = Math.max(0, blaze - dt);
     if (!job && !chorusT && t > nextRoll) { const f = slots.filter(s => s.item); nextRoll = t + 4.4; if (f.length) { roll = { s: pick(f), t }; roll.s.item.t = t - .6; } }
-    hint = Math.floor(t / 6) % 4;
+    hint = Math.floor(t / 6) % 5;
   }
 
   function frame(ts) {
@@ -275,7 +287,7 @@ window.Tree = function (cv, opt = {}) {
     ctx.globalCompositeOperation = 'source-over';
     bulbs.forEach((b, i) => { if (!b.on && blaze <= 0) return; ctx.globalAlpha = 1 - dim * .7; ctx.fillStyle = b.on ? b.col : COLS[i % COLS.length]; ctx.beginPath(); ctx.ellipse(b.x, b.y, 7.4, 9.8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(b.x - 1.7, b.y - 1.8, 3.1, 4.6, 0, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
     // прикраси
-    slots.forEach(s => { const it = s.item; if (!it) return; const a = t - it.t, sw = calm ? 0 : a < 4 ? Math.sin(a * 6.5) * .34 * Math.exp(-a * 1.1) : Math.sin(t * 1.3 + s.x) * .018, z = a < .35 && a > 0 ? 1 + .2 * Math.sin(a / .35 * Math.PI) : 1; ctx.fillStyle = 'rgba(6,14,24,.28)'; ctx.beginPath(); ctx.ellipse(s.x + 8, s.y + 57, 35, 40, 0, 0, TAU); ctx.fill(); orn(it, s.x, s.y, sw, z); });
+    slots.forEach(s => { const it = s.item; if (!it) return; const a = t - it.t, sw = calm ? 0 : a < 4 ? Math.sin(a * 6.5) * .34 * Math.exp(-a * 1.1) : Math.sin(t * 1.3 + s.x) * .018, z = a < .35 && a > 0 ? 1 + .2 * Math.sin(a / .35 * Math.PI) : 1; ctx.fillStyle = 'rgba(6,14,24,.28)'; ctx.beginPath(); ctx.ellipse(s.x + 8, s.y + 57, 35, 40, 0, 0, TAU); ctx.fill(); if (it.type === 'crystal') { const R = 105 * (it.k || 1); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 + .22 * Math.sin(t * 2.4 + s.x); ctx.drawImage(glow(GEMGLOW[it.c || 0]), s.x - R, s.y + 72 * (it.k || 1) - R, R * 2, R * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } orn(it, s.x, s.y, sw, z); });
     const st = topStar || { type: 'star', off: 1 }; if (topStar) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#ffc04a'), CX - 136, SY - 136, 272, 272); ctx.globalCompositeOperation = 'source-over'; }
     { const s = make.star(st), z = topStar ? 1.18 + (calm ? 0 : .03 * Math.sin(t * 3)) : .95; ctx.drawImage(s.c, CX - 75 * z, SY - 78 * z, 150 * z, 150 * z); }
     // подарунки під ялинкою
@@ -295,18 +307,18 @@ window.Tree = function (cv, opt = {}) {
     else if (chorusT) { const a = t - chorusT.t; bubble(chorusT.say, Math.min(a * 3.5, (7 - a) * 4, 1)); }
     else if (t - shoutAt < 8 && shouts.size) bubble(['Ялинко, засвітись!', 'пишіть «засвітись» у чат', `кричать ${shouts.size} з ${CROWD}`], Math.min((t - firstShout) * 3.5, (8 - t + shoutAt) * 4, 1));
     // плашка-підказка
-    const lit = bulbs.filter(b => b.on).length, hs = [`Вогників ${lit} з ${bulbs.length}`, 'Напиши в чат і засвіти вогник', 'Поділись стріком, отримай пряник', 'Пишіть «засвітись» усією зграєю'][hint];
+    const lit = bulbs.filter(b => b.on).length, hs = [`Вогників ${lit} з ${bulbs.length}`, 'Напиши в чат і засвіти вогник', 'Поділись стріком, отримай пряник', 'Пишіть «засвітись» усією зграєю', 'Донати й бітси прикрашають ялинку'][hint];
     fitText(hs, 38, 640); const hf = ctx.font; ctx.fillStyle = 'rgba(32,10,54,.92)'; ctx.beginPath(); ctx.roundRect(220, 1012, 690, 62, 31); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(255,106,43,.62)'; ctx.fillRect(220, 1012, 690 * lit / bulbs.length, 62); ctx.restore();
     ctx.strokeStyle = '#ff8a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(220, 1012, 690, 62, 31); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(hs, 565, 1044);
   }
 
   // ---------- дії ----------
-  // Кого можна зняти, коли місць немає: спершу апельсинки, далі пряники, сабки, і лише потім донати.
-  const RANK = { orange: 0, cookie: 1, gift: 2, ball: 3, glass: 4 };
+  // Кого можна зняти, коли місць немає: спершу апельсинки, далі пряники, сабки, бітси, і лише потім донати.
+  const RANK = { orange: 0, cookie: 1, gift: 2, crystal: 2.5, ball: 3, glass: 4 };
   const asleep = () => performance.now() / 1000 - now > 1.5;      // джерело зараз не малюється (сховане в OBS)
   function freeSlot(it) {
     const taken = queue.concat(job && !job.done ? [job] : []).map(j => j.to), f = slots.filter(s => !s.item && !taken.includes(s));
-    const big = it.type === 'ball' || it.type === 'glass' ? 1 : 0, c = f.filter(s => s.big === big);
+    const big = it.type === 'ball' || it.type === 'glass' || (it.type === 'crystal' && it.k > 1.1) ? 1 : 0, c = f.filter(s => s.big === big);
     if (c.length || f.length) return pick(c.length ? c : f);
     const old = slots.filter(s => s.item && !taken.includes(s)).sort((a, b) => RANK[a.item.type] - RANK[b.item.type] || a.item.ord - b.item.ord)[0], d = old ? RANK[old.item.type] - RANK[it.type] : 1;
     return d < 0 ? old : bump(it) || (d === 0 ? old : null);
@@ -316,7 +328,7 @@ window.Tree = function (cv, opt = {}) {
     let w = -1; queue.forEach((j, i) => { if (j.to && RANK[j.it.type] < RANK[it.type] && (w < 0 || RANK[j.it.type] < RANK[queue[w].it.type])) w = i; });
     return w < 0 ? null : queue.splice(w, 1)[0].to;
   }
-  const vip = j => j.it.type === 'star' || RANK[j.it.type] >= 3;          // донати в черзі йдуть першими
+  const vip = j => j.it.type === 'star' || RANK[j.it.type] >= 2.5;        // донати й бітси в черзі йдуть першими
   function settle(j) { j.it.t = -9; if (j.it.type === 'star') topStar = j.it; else { j.to.item = j.it; if (j.it.type === 'gift' && j.it.n >= 5) pile = Math.min(4, pile + 1); } }
   // темні кольори ніків робимо яскравішими, щоб вогник було видно
   function bright(hex, seed) {
@@ -336,7 +348,9 @@ window.Tree = function (cv, opt = {}) {
       if (!wasFull && bulbs.every(b => b.on)) { wasFull = true; if (!quiet && !chorusT) party(['Гірлянда повна!', `горять усі ${bulbs.length} вогників`, 'Дякую, зграє!']); }
       changed(); return 'new';
     },
-    // it: {type: ball | glass | orange | cookie | gift | star, nick, n, c, k}; say: три рядки для хмаринки Апероль
+    // іскри біля вогника глядача (бітси)
+    spark(id) { const b = bulbs.find(b => b.on && b.id === id); if (b && !asleep()) { b.pulse = now + 2; burst(b.x, b.y, 26, ['#ecd9ff', '#a866ff', '#5ff0e4', '#fff'], 230); bell(1568, 0, .04); } },
+    // it: {type: ball | glass | crystal | orange | cookie | gift | star, nick, n, c, k}; say: три рядки для хмаринки Апероль
     hang(it, say) {
       const to = it.type === 'star' ? null : freeSlot(it); if (it.type !== 'star' && !to) return false;
       it.ord = ord++; const j = { it, say, to }, at = vip(j) ? queue.findIndex(x => !vip(x)) : -1; at < 0 ? queue.push(j) : queue.splice(at, 0, j); if (asleep()) while (queue.length > 4) settle(queue.shift()); changed(); return true;

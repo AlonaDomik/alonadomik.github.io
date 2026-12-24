@@ -6,6 +6,7 @@
 // Тригери цього екшена (усі в одному екшені):
 //   Twitch → Chat → Chat Message
 //   Twitch → Chat → Watch Streak
+//   Twitch → Chat → Cheer
 //   Twitch → Subscriptions → Gift Subscription
 //   Twitch → Subscriptions → Gift Bomb
 //   OBS Studio → Streaming Started
@@ -16,6 +17,7 @@
 //
 // Команда для модераторів:
 //   !ялинка донат 500 Нік    — повісити прикрасу за донат
+//   !ялинка бітси 500 Нік    — кришталь за бітси
 //   !ялинка сабки 5 Нік      — подарункові сабки
 //   !ялинка стрік 25 Нік     — пряник за стрік
 //   !ялинка апельсин Нік     — апельсинова скибочка
@@ -63,7 +65,21 @@ public class CPHInline
             o["c"] = Arg("color");
             string text = Arg("message");
             if (text.Length == 0) text = Arg("rawInput");
+            // Службова команда не рахується як повідомлення в чаті.
+            if (text.StartsWith("!ялинка", StringComparison.OrdinalIgnoreCase)) return true;
             if (text.ToLowerInvariant().Contains("засвітис")) o["z"] = 1;
+            return Send(o);
+        }
+
+        if (ev == "TwitchCheer")
+        {
+            bool anon = login.Length == 0 || login == "ananonymouscheerer";
+            JObject o = New("bits", anon ? "Анонім" : nick, Arg("bits"));
+            if (!anon)
+            {
+                o["id"] = login;
+                o["c"] = Arg("color");
+            }
             return Send(o);
         }
 
@@ -97,6 +113,7 @@ public class CPHInline
         switch (what)
         {
             case "донат": return Send(New("donate", Name(w, s + 2, nick), Num(second, "100")));
+            case "бітси": return Send(New("bits", Name(w, s + 2, nick), Num(second, "100")));
             case "сабки":
             case "сабка": return Send(New("gift", Name(w, s + 2, nick), Num(second, "1")));
             case "стрік": return Send(New("streak", Name(w, s + 2, nick), Num(second, "5")));
@@ -108,7 +125,7 @@ public class CPHInline
             case "засвітись": return Send(New("party"));
             case "чисто": return Send(New("clear"));
         }
-        CPH.SendMessage("!ялинка: донат 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · засвітись · чисто", true);
+        CPH.SendMessage("!ялинка: донат 500 Нік · бітси 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · засвітись · чисто", true);
         return true;
     }
 
