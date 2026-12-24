@@ -205,6 +205,14 @@ const B=(g,l,a,p,n,f,c)=>({g,l,a:a||'',p:p||'',n:!!n,f:f||'',c:!!c});
 const NEW=[B('Фільм','Оновити фільм','','',false,'*Назва (Original, Рік)\n*Посилання'),
  B('Стрім','Тема і категорія','','',false,'Тема стріму|тема\nКатегорія|категорія')];
 const GOAL_ACT='Донат-ціль: керування',CHAT_ACT='Пульт: написати в чат',CAT_ACT='Пульт: пошук категорій';
+const GREET_ACT='Привітання: налаштування ТВ';
+const NEWG=[
+ B('Привітання (ТВ)','↖ Лівий верх',GREET_ACT,'{"command":"greet_corner","rawInput":"tl"}'),
+ B('Привітання (ТВ)','↗ Правий верх',GREET_ACT,'{"command":"greet_corner","rawInput":"tr"}'),
+ B('Привітання (ТВ)','↙ Лівий низ',GREET_ACT,'{"command":"greet_corner","rawInput":"bl"}'),
+ B('Привітання (ТВ)','↘ Правий низ',GREET_ACT,'{"command":"greet_corner","rawInput":"br"}'),
+ B('Привітання (ТВ)','Розмір ТВ, %',GREET_ACT,'{"command":"greet_size"}',false,'*#Ширина ТВ у % від ширини джерела (5-100)'),
+ B('Привітання (ТВ)','Скинути (правий низ, 20%)',GREET_ACT,'{"command":"greet_reset"}')];
 const NEWD=[
  B('Донат-ціль','Змінити назву цілі',GOAL_ACT,'{"command":"goal_title"}',false,'*Нова назва цілі'),
  B('Донат-ціль','Змінити суму цілі',GOAL_ACT,'{"command":"goal_target"}',false,'*#Нова сума цілі'),
@@ -223,7 +231,7 @@ const DEF={host:'127.0.0.1',port:'8080',pw:'',ch:'alonadomik',dock:'',open:true,
  B('Лічильник смертей','Показати / сховати','','{"command":"!лічильник"}'),
  B('Таймер','5 хв','','{"input0":"5","rawInput":"5"}'),B('Таймер','10 хв','','{"input0":"10","rawInput":"10"}'),
  B('Таймер','15 хв','','{"input0":"15","rawInput":"15"}'),B('Таймер','Свій час','','',true),
- B('Соцмережі','Telegram'),B('Соцмережі','Discord'),B('Соцмережі','Instagram + TikTok'),...NEW,...NEWD]};
+ B('Соцмережі','Telegram'),B('Соцмережі','Discord'),B('Соцмережі','Instagram + TikTok'),...NEW,...NEWD,...NEWG]};
 let S=load(),ws,actions=[],edit=false,state='off',pending={},rid=0,cur=-1,drag=null;
 
 function migrate(s){
@@ -233,7 +241,9 @@ function migrate(s){
   if((s.v||0)<5&&Array.isArray(s.btns)&&!s.btns.some(b=>/"rawInput"\s*:\s*"астро"/.test(b.p||''))){
     let i=-1;s.btns.forEach((b,k)=>{if(b.g==='Лічильник смертей'&&/!гра/.test(b.p||''))i=k});
     if(i>=0)s.btns.splice(i+1,0,B('Лічильник смертей','Astro Bot','','{"command":"!гра","rawInput":"астро"}'))}
-  s.v=5;return s}
+  // v6: група кнопок «Привітання (ТВ)»: куток і розмір телевізора персональних привітань
+  if((s.v||0)<6&&Array.isArray(s.btns)&&!s.btns.some(b=>b.g==='Привітання (ТВ)'))s.btns=s.btns.concat(NEWG.map(x=>({...x})));
+  s.v=6;return s}
 function load(){let r={};try{r=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   const s=Object.assign({},DEF,r);
   if(r.btns&&!r.v)s.btns=r.btns.concat(NEW.map(x=>({...x})));
