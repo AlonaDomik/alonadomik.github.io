@@ -1,0 +1,183 @@
+// Ялинка зграї: передає події з Twitch в оверлей (OBS, джерело «Ялинка зграї»).
+//
+// Куди вставляти: Streamer.bot → Actions → екшен «Ялинка зграї: події» →
+// Sub-Actions → Add → Core → C# → Execute C# Code → видали приклад, встав увесь цей код → Save and Compile.
+//
+// Тригери цього екшена (усі в одному екшені):
+//   Twitch → Chat → Chat Message
+//   Twitch → Chat → Watch Streak
+//   Twitch → Subscriptions → Gift Subscription
+//   Twitch → Subscriptions → Gift Bomb
+//   OBS Studio → Streaming Started
+//   OBS Studio → Streaming Stopped
+//   Core → Commands → Command Triggered → !ялинка
+//
+// Донати сюди додавати не треба: оверлей сам чує їх від донат-цілі (подія alona-goal).
+//
+// Команда для модераторів:
+//   !ялинка донат 500 Нік    — повісити прикрасу за донат
+//   !ялинка сабки 5 Нік      — подарункові сабки
+//   !ялинка стрік 25 Нік     — пряник за стрік
+//   !ялинка апельсин Нік     — апельсинова скибочка
+//   !ялинка вогник Нік       — запалити вогник
+//   !ялинка засвітись        — запалити всю ялинку
+//   !ялинка чисто            — зняти всі прикраси й погасити вогники
+
+using System;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+public class CPHInline
+{
+    // Номер підключення OBS у Streamer.bot: 0 — основне.
+    private const int ObsConnection = 0;
+
+    // Боти, які не отримують вогників (логіни малими літерами). Можна дописати своїх.
+    private static readonly string[] Bots = new string[]
+    {
+        "domikbotua", "streamelements", "streamlabs", "nightbot", "moobot", "fossabot", "wizebot", "sery_bot", "soundalerts"
+    };
+
+    public bool Execute()
+    {
+        string ev = CPH.GetEventType().ToString();
+
+        if (ev == "ObsStreamingStarted") return Send(New("start"));
+        if (ev == "ObsStreamingStopped") return Send(New("stop"));
+
+        // Спільний чат: реагуємо лише на події свого каналу.
+        if (Flag("fromSharedChat") || Flag("isFromSharedChatGuest")) return true;
+
+        string nick = Arg("user");
+        string login = Arg("userName").ToLowerInvariant();
+        if (nick.Length == 0) nick = login;
+        if (login.Length == 0) login = nick.ToLowerInvariant();
+
+        if (ev == "TwitchChatMessage")
+        {
+            // Повідомлення від самого Streamer.bot і від ботів не рахуємо.
+            if (login.Length == 0 || Flag("internal") || Array.IndexOf(Bots, login) >= 0) return true;
+            JObject o = New("chat");
+            o["n"] = nick;
+            o["id"] = login;
+            o["c"] = Arg("color");
+            string text = Arg("message");
+            if (text.Length == 0) text = Arg("rawInput");
+            if (text.ToLowerInvariant().Contains("засвітис")) o["z"] = 1;
+            return Send(o);
+        }
+
+        if (ev == "TwitchWatchStreak") return Send(New("streak", nick, Arg("watchStreak")));
+
+        if (ev == "TwitchGiftBomb") return Send(New("gift", Giver(nick), Arg("gifts")));
+
+        if (ev == "TwitchGiftSub")
+        {
+            // Сабки з гіфт-бомби вже пораховані подією Gift Bomb.
+            if (Flag("fromGiftBomb")) return true;
+            return Send(New("gift", Giver(nick), "1"));
+        }
+
+        // Усе інше — команда !ялинка.
+        if (Arg("command").Length > 0) return Command(nick, login);
+        return true;
+    }
+
+    private bool Command(string nick, string login)
+    {
+        bool allowed = Flag("isModerator") || login == Arg("broadcastUserName").ToLowerInvariant();
+        if (!allowed) return true;
+
+        string[] w = Arg("rawInput").Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        // Якщо команда лишилась на початку тексту, прибираємо її.
+        int s = w.Length > 0 && w[0].StartsWith("!") ? 1 : 0;
+        string what = w.Length > s ? w[s].ToLowerInvariant() : "";
+        string second = w.Length > s + 1 ? w[s + 1] : "";
+
+        switch (what)
+        {
+            case "донат": return Send(New("donate", Name(w, s + 2, nick), Num(second, "100")));
+            case "сабки":
+            case "сабка": return Send(New("gift", Name(w, s + 2, nick), Num(second, "1")));
+            case "стрік": return Send(New("streak", Name(w, s + 2, nick), Num(second, "5")));
+            case "апельсин": return Send(New("orange", Name(w, s + 1, nick), ""));
+            case "вогник":
+                JObject o = New("chat", Name(w, s + 1, nick), "");
+                o["id"] = ((string)o["n"]).ToLowerInvariant();
+                return Send(o);
+            case "засвітись": return Send(New("party"));
+            case "чисто": return Send(New("clear"));
+        }
+        CPH.SendMessage("!ялинка: донат 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · засвітись · чисто", true);
+        return true;
+    }
+
+    // ---------- відправлення в OBS ----------
+    private bool Send(JObject data)
+    {
+        try
+        {
+            if (!CPH.ObsIsConnected(ObsConnection)) return true;
+            JObject inner = new JObject();
+            inner["event_name"] = "alona-tree";
+            inner["event_data"] = data;
+            JObject req = new JObject();
+            req["vendorName"] = "obs-browser";
+            req["requestType"] = "emit_event";
+            req["requestData"] = inner;
+            CPH.ObsSendRaw("CallVendorRequest", req.ToString(Formatting.None), ObsConnection);
+        }
+        catch (Exception ex)
+        {
+            CPH.LogWarn("[Ялинка] Не вдалося передати подію в OBS: " + ex.Message);
+        }
+        return true;
+    }
+
+    private static JObject New(string kind)
+    {
+        JObject o = new JObject();
+        o["k"] = kind;
+        return o;
+    }
+
+    private static JObject New(string kind, string nick, string value)
+    {
+        JObject o = New(kind);
+        o["n"] = nick;
+        o["v"] = value;
+        return o;
+    }
+
+    // ---------- дрібниці ----------
+    private string Giver(string nick)
+    {
+        return Flag("anonymous") || nick.Length == 0 ? "Анонім" : nick;
+    }
+
+    private static string Name(string[] w, int from, string fallback)
+    {
+        if (w.Length <= from) return fallback;
+        string n = string.Join(" ", w, from, w.Length - from).TrimStart('@').Trim();
+        if (n.Length > 25) n = n.Substring(0, 25);
+        return n.Length > 0 ? n : fallback;
+    }
+
+    private static string Num(string s, string fallback)
+    {
+        double d;
+        return double.TryParse(s, out d) ? s : fallback;
+    }
+
+    private string Arg(string key)
+    {
+        object v;
+        if (!args.TryGetValue(key, out v) || v == null) return "";
+        return v.ToString().Trim();
+    }
+
+    private bool Flag(string key)
+    {
+        return Arg(key).ToLowerInvariant() == "true";
+    }
+}
