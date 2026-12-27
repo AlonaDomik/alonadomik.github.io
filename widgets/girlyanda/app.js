@@ -11,15 +11,25 @@
   const DONATE_HUGE = 1000;    // від цієї суми — келих ще більший
   const BITS_MIN = 100;        // від цієї кількості бітсів вішається кришталь; менші суми одного глядача додаються
   const ORANGE_EVERY = 30;     // повідомлень за стрім до апельсинової скибочки
+  const SNOW_EVERY = 5;        // раз на стільки хвилин з гілок падає порція снігу
+  const SNOW_PORTIONS = 4;     // після стількох порцій виїжджає тракторець
+  const STORM_DONATE = 500;    // від цієї суми донат здіймає завірюху на весь екран
+  const STORM_RAID = 1;        // рейд від стількох глядачів теж
   const RECONNECT_MIN = 20;    // якщо ефір перервався менш ніж на стільки хвилин, прикраси лишаються
 
   const q = new URLSearchParams(location.search), DEMO = !!q.get('demo'), KEY = 'alona_girlyanda_v1', now = () => Date.now(), MIN = 60000;
-  let st = { started: 0, stopped: 0, last: 0, count: {}, best: 0, bits: {}, don: [], ball: 0, g: null }, timer = 0;
+  let st = { started: 0, stopped: 0, last: 0, count: {}, best: 0, bits: {}, don: [], ball: 0, g: null, low: null }, timer = 0;
 
-  const G = window.Garland(document.getElementById('cv'), { sound: q.get('sound') === '1', crowd: Math.max(2, parseInt(q.get('crowd'), 10) || 10), onChange: () => save() });
+  const snd = window.Sound(q.get('sound') === '1');   // ?sound=1 вмикає всі звуки
+  const G = window.Garland(document.getElementById('cv'), { snd, crowd: Math.max(2, parseInt(q.get('crowd'), 10) || 10), onChange: () => save(),
+    onFrame: (t, dt) => L && L.step(t, dt), extraSnow: () => !!L && L.portion(true), busy: () => !!L && L.busy(),
+    onBig: it => { if (L && it.v >= STORM_DONATE) L.storm(it.nick, `донат ${money(it.v)}`, it.v / 5000); } });
+  // сніг унизу й тракторець; ?ground=0 вимикає
+  const L = q.get('ground') === '0' ? null : window.Ground(document.getElementById('low'), document.getElementById('fall'), {
+    every: (parseFloat(q.get('every')) || SNOW_EVERY) * 60, portions: SNOW_PORTIONS, snd, toys: window.Toys('Montserrat, "Segoe UI", system-ui, sans-serif'), onChange: () => save(), onDrop: () => G.drop(), onWind: v => G.wind(v) });
   function save() { clearTimeout(timer); timer = setTimeout(write, 600); }
-  function write() { if (DEMO) return; try { st.g = G.save(); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
-  function wipe() { G.clear(); st.count = {}; st.bits = {}; st.best = 0; st.ball = 0; save(); }
+  function write() { if (DEMO) return; try { st.g = G.save(); st.low = L && L.save(); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function wipe() { G.clear(); if (L) L.clear(); st.count = {}; st.bits = {}; st.best = 0; st.ball = 0; save(); }
 
   // ---------- відновлення: лише в межах того самого ефіру ----------
   try {
@@ -27,7 +37,7 @@
     if (old && old.last && !DEMO) {
       st.don = old.don || [];
       const ended = old.stopped > old.started && now() - old.stopped > RECONNECT_MIN * MIN, stale = now() - old.last > 8 * 60 * MIN;
-      if (!ended && !stale) { st = Object.assign(st, old); if (old.g) G.restore(old.g); }
+      if (!ended && !stale) { st = Object.assign(st, old); if (old.g) G.restore(old.g); if (L) L.restore(old.low); }
     }
   } catch (e) {}
 
@@ -54,15 +64,17 @@
       G.hang({ type: 'crystal', c, k: sum >= 5000 ? 1.3 : [.9, 1.05, 1.18][c], nick }, `${sum.toLocaleString('uk-UA')} ${plural(sum, 'бітс', 'бітси', 'бітсів')}`);
     },
     donate(d) {
-      const nick = str(d.n) || 'Анонім', v = num(d.v), why = `донат ${money(v)}`; if (v < DONATE_MIN) return;
-      if (v >= DONATE_BIG) G.hang({ type: 'glass', nick, k: v >= DONATE_HUGE ? 1.4 : 1.2 }, why);
+      const nick = str(d.n) || 'Анонім', v = num(d.v), why = `донат ${money(v)}`; if (v < DONATE_MIN) return; if (L) L.donate(nick, v);
+      if (v >= DONATE_BIG) G.hang({ type: 'glass', nick, v, k: v >= DONATE_HUGE ? 1.4 : 1.2 }, why);
       else G.hang({ type: 'ball', c: st.ball++ % 5, nick, k: v >= 300 ? 1.12 : v >= 200 ? 1.05 : .96 }, why);
       if (v > st.best) { st.best = v; G.hang({ type: 'star', nick }, 'найбільший донат'); }
     },
     follow(d) { G.follow(str(d.n) || 'Новий друг'); },
-    raid(d) { G.raid(str(d.n) || 'Рейд', Math.round(num(d.v))); },
+    raid(d) { const nick = str(d.n) || 'Рейд', v = Math.round(num(d.v)); const big = !!L && v >= STORM_RAID; if (L) L.raid(nick, v); G.raid(nick, v, big); if (big) L.storm(nick, `рейд: ${v}`, v / 100); },
+    storm(d) { if (L) L.storm(str(d.n) || 'Зграя', 'кличе зиму', .2); },
     death() { G.death(); },
     shake() { G.shake(); },
+    plow() { if (L) L.plow(); },
     party() { G.party(); },
     clear() { wipe(); },
     // Новий ефір — чиста гірлянда. Коротке перепідключення прикраси не стирає.
@@ -91,12 +103,12 @@
   if (DEMO) {
     document.body.style.background = '#1a2236';
     const N = ['Мандаринка', 'Пан_Пряник', 'Кіт_у_шапці', 'Сніговик77', 'Варенич', 'Лапатий', 'Борщик', 'Пухнастик', 'Гілочка', 'Бублик', 'Снігур', 'Пампушка', 'Коржик', 'Зимобор', 'Чайок', 'Совеня', 'Мокка', 'Барбарис', 'Крига', 'Жужа', 'Полярник', 'Дзвоник', 'Сойка', 'Маківка'];
-    const show = [{ k: 'streak', n: N[4], v: 25 }, { k: 'donate', n: N[1], v: 150 }, { k: 'follow', n: 'Нова_Лапка' }, { k: 'gift', n: N[2], v: 5 }, { k: 'chat', n: 'Гість_каналу', f: 1 }, { k: 'donate', n: N[3], v: 700 }, { k: 'death' }, { k: 'bits', n: N[6], id: 'b', v: 500 }, { k: 'raid', n: 'Сусідній_канал', v: 42 }, { k: 'orange', n: N[8] }, { k: 'party' }, { k: 'donate', n: N[9], v: 1500 }, { k: 'shake' }];
+    const show = [{ k: 'streak', n: N[4], v: 25 }, { k: 'donate', n: N[1], v: 150 }, { k: 'follow', n: 'Нова_Лапка' }, { k: 'gift', n: N[2], v: 5 }, { k: 'chat', n: 'Гість_каналу', f: 1 }, { k: 'donate', n: N[3], v: 700 }, { k: 'death' }, { k: 'bits', n: N[6], id: 'b', v: 500 }, { k: 'raid', n: 'Сусідній_канал', v: 42 }, { k: 'orange', n: N[8] }, { k: 'party' }, { k: 'donate', n: N[9], v: 1500 }, { k: 'shake' }, { k: 'plow' }, { k: 'storm', n: 'Зимобор' }];
     G.ready.then(() => {
       N.forEach((n, i) => setTimeout(() => take({ k: 'chat', n }), 500 + i * 250));
       let i = 0; setTimeout(function next() { take(show[i++ % show.length]); setTimeout(next, 7000); }, 7000);
       setInterval(() => take({ k: 'chat', n: N[Math.floor(Math.random() * N.length)] }), 1900);
     });
   }
-  window.girlyanda = { G, take, state: () => st };
+  window.girlyanda = { G, L, take, state: () => st };
 })();

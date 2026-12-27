@@ -1,5 +1,5 @@
 /* Гірлянда зграї: малювання й анімація. Смуга 1920 x 300 угорі прозорого кадру 1920 x 1080.
-   Події й збереження стану — в app.js. Тут: Garland(canvas, {sound, crowd, roll, onChange}) */
+   Події й збереження стану — в app.js. Тут: Garland(canvas, {snd, crowd, roll, onChange, onFrame, extraSnow, onBig, busy}) */
 window.Garland = function (cv, opt = {}) {
   const W = 1920, H = 300, ctx = cv.getContext('2d'), FONT = 'Montserrat, "Segoe UI", system-ui, sans-serif';
   const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -7,7 +7,7 @@ window.Garland = function (cv, opt = {}) {
   const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const T = window.Toys(FONT), ORN = .54, BULBS = 57, CROWD = opt.crowd || 10, changed = () => opt.onChange && opt.onChange();
   const COLS = ['#ff5a36', '#ffb21f', '#ff4fc3', '#4fdcff', '#a56bff', '#6dff8a', '#fff0b0', '#ff7ba8'];
-  let S = 1, now = 0, last = 0;
+  let S = 1, now = 0, last = 0, gale = 0;
   const asleep = () => performance.now() / 1000 - now > 1.5;      // джерело зараз не малюється (сховане в OBS)
 
   // ---------- геометрія ----------
@@ -69,13 +69,8 @@ window.Garland = function (cv, opt = {}) {
     if (Math.abs(w - cv.width) > 1) { cv.width = w; cv.height = Math.round(w * H / W); S = w / W; rebuild(); } return !!fir;
   }
 
-  // ---------- звук ----------
-  let ac = null, soundOn = !!opt.sound;
-  function bell(f, delay = 0, vol = .05, dur = .9) {
-    if (!soundOn) return;
-    try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); [[1, 1], [2.01, .4], [3.02, .16]].forEach(([k, v]) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay; o.frequency.value = f * k; g.gain.setValueAtTime(vol * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur / k); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur); }); } catch (e) { soundOn = false; }
-  }
-  const chime = a => a.forEach((f, i) => bell(f, i * .09));
+  // ---------- звук (sound.js) ----------
+  const snd = opt.snd, bell = (...a) => snd && snd.bell(...a), chime = a => a.forEach((f, i) => bell(f, i * .09));
 
   // ---------- стан ----------
   const arm = new Image(); arm.src = 'arm.webp';
@@ -88,7 +83,7 @@ window.Garland = function (cv, opt = {}) {
   // підписи ніколи не стають у середину кадру й не закривають обличчя у вебці
   function tag(a, b, x, y, col, dur = 4.2, size = 21) {
     const side = x > 1516; if (side) { x -= 30; y = b ? 36 : 54; } tags = tags.filter(t => Math.abs(t.x - x) > 150 || Math.abs(t.y - y) > 30); tags.push({ a, b, x, y, col, t: now, dur, size, side }); }
-  function snowfall(k = 1) { if (level < .12) return; const n = Math.round(150 * k * level); for (let i = 0; i < n; i++) { let x = rnd(0, W); if (x > MID[0] - 10 && x < MID[1] + 10 && Math.random() < .85) x = x < 962 ? rnd(560, 730) : rnd(1195, 1500); parts.push({ x, y: rnd(2, 14), vx: rnd(-14, 14), vy: rnd(0, 40), g: rnd(150, 300), life: 1, d: rnd(.55, 1.05), s: rnd(2, 6.5), c: pick(['#fff', '#eaf5fb', '#d5e8f4']), k: 1 }); } level = Math.max(.1, level * .3); }
+  function snowfall(k = 1) { if (level < .12) return; if (snd) snd.rustle(Math.min(1, k)); const n = Math.round(150 * k * level); for (let i = 0; i < n; i++) { let x = rnd(0, W); if (x > MID[0] - 10 && x < MID[1] + 10 && Math.random() < .85) x = x < 962 ? rnd(560, 730) : rnd(1195, 1500); parts.push({ x, y: rnd(2, 14), vx: rnd(-14, 14), vy: rnd(0, 40), g: rnd(150, 300), life: 1, d: rnd(.55, 1.05), s: rnd(2, 6.5), c: pick(['#fff', '#eaf5fb', '#d5e8f4']), k: 1 }); } level = Math.max(.1, level * .3); }
 
   // ---------- малювання ----------
   function orn(it, x, y, rot, k = 1) {
@@ -115,11 +110,11 @@ window.Garland = function (cv, opt = {}) {
   }
   const NEED = { ball: 1, glass: 1, crystal: 1, gift: 1, star: 1 };         // ці іграшки вішає лапка Апероль
   function step(t, dt) {
-    energy *= Math.exp(-dt / 9); blaze = Math.max(0, blaze - dt); level = Math.min(1, level + dt / 2400);
-    sw.forEach((s, i) => { const amp = (s.mid ? .5 : 1) * (2 + Math.min(energy, 1) * 6), to = Math.sin(t * .8 + i * .9) * amp; s.v += (-(s.o - to) * 26 - s.v * 2.3) * dt; s.o += s.v * dt; s.u += (-s.q * 34 - s.u * 2.6) * dt; s.q += s.u * dt; const m = s.mid ? 3 : 18; s.o = clamp(s.o, -m * 1.4, m * 1.4); s.q = clamp(s.q, -m, m * .8); });
-    if (!job && queue.length) { job = queue.shift(); job.t = t; }
+    energy *= Math.exp(-dt / 9); blaze = Math.max(0, blaze - dt); level = Math.min(1, level + dt / 330);   // за 5 хвилин гілки знову засніжені
+    sw.forEach((s, i) => { const m0 = s.mid ? 3 : 17, amp = (s.mid ? .5 : 1) * (2 + Math.min(energy, 1) * 6), to = Math.sin(t * .8 + i * .9) * amp; s.v += (-(s.o - to - gale * m0 * (.8 + .5 * Math.sin(t * 2.1 + i) + .35 * Math.sin(t * 6.7 + i * 2))) * 26 - s.v * 2.3) * dt; if (gale > .05) s.u += Math.sin(t * 8.3 + i * 1.7) * gale * (s.mid ? 60 : 420) * dt; s.o += s.v * dt; s.u += (-s.q * 34 - s.u * 2.6) * dt; s.q += s.u * dt; const m = s.mid ? 3 : 18; s.o = clamp(s.o, -m * 1.4, m * 1.4); s.q = clamp(s.q, -m, m * .8); });
+    if (!job && queue.length) { job = queue.shift(); job.t = t; if (opt.busy && opt.busy()) job.paw = false; }   // Апероль за кермом: іграшка з'їжджає на нитці
     if (job) {
-      const e = t - job.t, j = job; if (!j.done && e > (j.paw ? 1.05 : .5)) { j.done = true; j.it.t = t; changed(); if (j.it.type === 'star') star = j.it; else j.to.item = j.it; const x = j.x, y = j.y; burst(x, y + 26, j.paw ? 24 : 12, ['#fff', '#ffe9a0', '#ff9f6b', '#ff8ae0', '#8fe9ff']); push(x, j.paw ? .9 : .4); j.it.type === 'star' ? (blaze = Math.max(blaze, 2.2), chime([523, 659, 784, 1047, 1319])) : chime(j.paw ? [659, 784, 1047] : [784, 988]); if (j.it.type === 'glass') { snowfall(.5); blaze = Math.max(blaze, 1.6); } tag(j.say[0], j.say[1], x, y + j.h + 14, j.col, 4.6); }
+      const e = t - job.t, j = job; if (!j.done && e > (j.paw ? 1.05 : .5)) { j.done = true; j.it.t = t; changed(); if (j.it.type === 'star') star = j.it; else j.to.item = j.it; const x = j.x, y = j.y; burst(x, y + 26, j.paw ? 24 : 12, ['#fff', '#ffe9a0', '#ff9f6b', '#ff8ae0', '#8fe9ff']); push(x, j.paw ? .9 : .4); j.it.type === 'star' ? (blaze = Math.max(blaze, 2.2), chime([523, 659, 784, 1047, 1319])) : chime(j.paw ? [659, 784, 1047] : [784, 988]); if (j.it.type === 'glass') { snowfall(.5); if (opt.onBig) opt.onBig(j.it); blaze = Math.max(blaze, 1.6); } tag(j.say[0], j.say[1], x, y + j.h + 14, j.col, 4.6); }
       if (e > (j.paw ? (queue.length > 3 ? 1.9 : 3) : 1.4)) job = null;
     }
     if (wave) { wave.x += dt * 1500;  sw.forEach(s => { const c = (s.x0 + s.x1) / 2; if (wave.x > c && wave.p <= c) { s.u += s.mid ? 14 : 80; s.v += s.mid ? 10 : 60; } }); wave.p = wave.x; if (wave.x > W + 300) { wave = --wave.n > 0 ? { ...wave, x: -200, p: -200 } : null; } }
@@ -135,11 +130,11 @@ window.Garland = function (cv, opt = {}) {
     [[4.2, 'rgba(3,12,12,.75)', 0], [2.6, '#1d5a48', 0], [1.1, '#4e9a7c', -.8]].forEach(([w, c, dy]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); sw.forEach(s => { for (let i = 0; i <= 18; i++) { const [x, y] = at(s, i / 18); ctx[i || s !== sw[0] ? 'lineTo' : 'moveTo'](x, y + dy); } }); ctx.stroke(); });
     const dead = t - deadAt;
     bulbs.forEach((b, i) => {
-      const [x, y] = at(b.s, b.t); b.x = x; b.y = y; b.r = clamp(-b.s.v * .004 - b.s.o * .012, -.5, .5) + Math.sin(t * 1.4 + b.ph) * .06;
+      const [x, y] = at(b.s, b.t); b.x = x; b.y = y; b.r = clamp(-b.s.v * .004 - b.s.o * .012, -.5, .5) + Math.sin(t * 1.4 + b.ph) * .06 - gale * (b.mid ? .5 : .85) * (.72 + .28 * Math.sin(t * 7.3 + b.ph));
       let lit = b.on || blaze > 0 || wave, k = .74 + .2 * Math.sin(t * 1.9 + b.ph);
       if (blaze > 0) k = .7 + .6 * Math.max(0, Math.sin(t * 7 - i * .55)); if (wave) { const d = Math.abs(b.x - wave.x); k = (b.on ? .55 : 0) + 1.5 * Math.exp(-((d / 190) ** 2)); if (!b.on && k < .08) lit = false; }
       const age = t - b.on; if (b.on && age < 1.2) k += (1.2 - age) * 1.3; if (b.pulse > t) k += (b.pulse - t) * 1.2;
-      if (dead < 6) { const on = 2 + b.x0 / W * 2.2; k *= dead < .45 ? (Math.sin(dead * 70 + i) > 0 ? 1 : .15) : dead < on ? 0 : dead < on + .25 ? 1.7 : 1; } b.lit = lit && k > .02; b.k = k;
+      if (gale > .05) k *= 1 - gale * .55 * (Math.sin(t * 23 + b.ph * 3) > .2 ? 1 : .15); if (dead < 6) { const on = 2 + b.x0 / W * 2.2; k *= dead < .45 ? (Math.sin(dead * 70 + i) > 0 ? 1 : .15) : dead < on ? 0 : dead < on + .25 ? 1.7 : 1; } b.lit = lit && k > .02; b.k = k;
     });
     ctx.globalCompositeOperation = 'lighter';
     bulbs.forEach((b, i) => { if (!b.lit) return; const z = b.mid ? .5 : 1, R = (24 + 15 * Math.min(1.7, b.k)) * z, c = glow(b.on ? b.col : COLS[i % 8]); ctx.globalAlpha = clamp(b.k * .8, 0, 1) * (b.mid ? .7 : 1); ctx.drawImage(c, b.x - R, b.y + 12 * z - R, R * 2, R * 2); if (b.k > 1) { ctx.globalAlpha = clamp((b.k - 1) * .6, 0, .5); ctx.drawImage(c, b.x - R * 1.3, b.y + 12 * z - R * 1.3, R * 2.6, R * 2.6); } });
@@ -147,7 +142,7 @@ window.Garland = function (cv, opt = {}) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(front, 0, 0); ctx.drawImage(snow, 0, 0, cv.width, cv.height * (.35 + .65 * level)); ctx.setTransform(S, 0, 0, S, 0, 0);
     // іграшки
     const near = x => { const s = sw.find(s => x >= s.x0 && x < s.x1) || sw[0]; return s; };
-    slots.forEach(s => { const it = s.item; if (!it) return; const a = t - it.t, w = near(s.x), r = clamp(-w.v * .0035 - w.o * .01, -.4, .4) + (a < 4 && a > 0 ? Math.sin(a * 6.5) * .3 * Math.exp(-a * 1.1) : 0) + Math.sin(t * 1.2 + s.x) * .02; ctx.strokeStyle = 'rgba(235,240,245,.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(s.x, 6); ctx.lineTo(s.x, s.y); ctx.stroke(); orn(it, s.x + w.o * .5, s.y + w.q * .4, r); });
+    slots.forEach(s => { const it = s.item; if (!it) return; const a = t - it.t, w = near(s.x), r = clamp(-w.v * .0035 - w.o * .01, -.4, .4) + (a < 4 && a > 0 ? Math.sin(a * 6.5) * .3 * Math.exp(-a * 1.1) : 0) + Math.sin(t * 1.2 + s.x) * .02 - gale * .55 * (.7 + .3 * Math.sin(t * 5.1 + s.x)); ctx.strokeStyle = 'rgba(235,240,245,.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(s.x, 6); ctx.lineTo(s.x, s.y); ctx.stroke(); orn(it, s.x + w.o * .5, s.y + w.q * .4, r); });
     if (star) { const z = .56 + .02 * Math.sin(t * 3), q = T.make.star(star); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .8; ctx.drawImage(glow('#ffc04a'), STAR[0] - 62, STAR[1] - 62, 124, 124); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.translate(...STAR); ctx.rotate(Math.sin(t * 1.1) * .05); ctx.scale(z, z); ctx.shadowColor = 'rgba(0,8,16,.5)'; ctx.shadowBlur = 6 * S; ctx.drawImage(q.c, -75, -79, 150, 150); ctx.restore(); }
     // лапка або нитка
     if (job) { const j = job, e = t - j.t; if (j.paw) { const p = e < .85 ? back(clamp(e / .85, 0, 1)) : e < 1.3 ? 1 : 1 - ease(clamp((e - 1.3) / .6, 0, 1)), py = mix(-130, j.y, p); if (!j.done) orn(j.it, j.x, py, Math.sin(e * 8) * .12, j.it.type === 'star' ? .9 : 1); if (p > .01 && arm.width) { ctx.save(); ctx.translate(j.x + 4, py + 4); ctx.rotate(Math.PI / 2 + Math.sin(e * 5) * .04); ctx.scale(.4, .4); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 8 * S; ctx.drawImage(arm, -276, -92); ctx.restore(); } } else if (!j.done) { const y = mix(-70, j.y, back(clamp(e / .5, 0, 1))); ctx.strokeStyle = 'rgba(235,240,245,.8)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(j.x, 0); ctx.lineTo(j.x, y); ctx.stroke(); orn(j.it, j.x, y, 0); } }
@@ -157,6 +152,7 @@ window.Garland = function (cv, opt = {}) {
     ctx.fillStyle = '#fff'; flakes.forEach(f => { f.y += f.v * dt; f.x += Math.sin(t + f.p) * 8 * dt; if (f.y > 285) { f.y = 0; f.x = Math.random() < .5 ? rnd(0, 720) : rnd(1200, W); } ctx.globalAlpha = .6 * clamp(Math.min(f.y / 30, (285 - f.y) / 150), 0, 1); ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); });
     parts = parts.filter(p => (p.life -= p.d * dt * .9) > 0); parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; if (p.k) p.vy *= .985; ctx.globalAlpha = clamp(p.life * 1.5, 0, 1) * clamp((295 - p.y) / 90, 0, 1); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (p.k ? .75 : .6), 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
     tags = tags.filter(g => t - g.t < g.dur); tags.forEach(drawTag);
+    if (opt.onFrame) opt.onFrame(t, dt);
   }
 
   // ---------- дії ----------
@@ -176,7 +172,11 @@ window.Garland = function (cv, opt = {}) {
     let v = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16)); const lum = v[0] * .3 + v[1] * .59 + v[2] * .11, m = Math.max(...v);
     if (m < 40) return '#fff0b0'; v = v.map(x => x * 255 / m); const k = clamp((130 - lum) / 200, 0, .45); return '#' + v.map(x => Math.round(x + (255 - x) * k).toString(16).padStart(2, '0')).join('');
   }
+  // команда «сніг»: якщо можна, це ще одна порція донизу, інакше сиплеться лише з гілок
+  const shed = k => { if (!(opt.extraSnow && opt.extraSnow())) snowfall(k); };
   const api = {
+    // порція снігу з гілок (раз на 5 хвилин, рахує ground.js)
+    wind(v) { gale = v; }, drop() { level = Math.max(level, .5); snowfall(1); sw.forEach(s => { s.u += s.mid ? 8 : 46; }); },
     // повідомлення в чаті: новий глядач отримує вогник, знайомий спалахує.
     // Усі вогники зайняті: новому дістається вогник того, хто найдовше мовчить. first — перше повідомлення на каналі взагалі.
     light(id, nick, col, first) {
@@ -203,9 +203,9 @@ window.Garland = function (cv, opt = {}) {
     },
     party() { shouts.clear(); if (asleep()) return; partyAt = now; blaze = 7; energy = 1.4; snowfall(.7); sw.forEach(s => { s.u += s.mid ? 10 : 60; }); chime([523, 659, 784, 1047, 1319]); },
     follow(nick) { if (asleep() || falls.length > 3) return; const x = wave || falls.length % 2 ? rnd(590, 670) : rnd(1290, 1410); falls.push({ x, t: now }); tag(nick, 'тепер зі зграєю', x, 158, '#8fdcff', 4.8); chime([1047, 1319]); },
-    raid(nick, n) { if (asleep()) return; wave = { x: -200, p: -200, n: 3 }; energy = 1.4; snowfall(1); tag(nick, n > 0 ? `рейд: ${n}` : 'рейд!', 1350, 168, '#ffc02e', 7, 25); chime([392, 523, 659, 784]); },
+    raid(nick, n, storm) { if (asleep()) return; wave = { x: -200, p: -200, n: 3 }; energy = 1.4; snowfall(1); if (!storm) tag(nick, n > 0 ? `рейд: ${n}` : 'рейд!', 1350, 168, '#ffc02e', 7, 25); chime([392, 523, 659, 784]); },
     death() { if (asleep() || now - deadAt < 2.5) return; deadAt = now; push(960, 1); push(300, .8); push(1600, .8); },
-    shake() { if (asleep()) return; level = Math.max(level, .6); snowfall(1.2); sw.forEach(s => { s.u += s.mid ? 12 : 90; s.v += rnd(-1, 1) * (s.mid ? 12 : 90); }); },
+    shake() { if (asleep()) return; level = Math.max(level, .6); shed(1.2); sw.forEach(s => { s.u += s.mid ? 12 : 90; s.v += rnd(-1, 1) * (s.mid ? 12 : 90); }); },
     clear() { slots.forEach(s => s.item = null); bulbs.forEach(b => Object.assign(b, { on: 0, id: '', nick: '', seen: 0, gold: 0, pulse: 0 })); star = null; queue = []; job = null; tags = []; shouts.clear(); wasFull = false; blaze = 0; level = .3; changed(); },
     // знімок для відновлення після перезавантаження джерела; те, що ще в черзі, вважаємо вже повішеним
     save() {
