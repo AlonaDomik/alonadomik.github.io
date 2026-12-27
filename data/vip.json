@@ -41,6 +41,10 @@
       "type": "perm"
     },
     {
+      "n": "kvitkovskiy1",
+      "type": "perm"
+    },
+    {
       "n": "LAVER_stream",
       "type": "perm"
     },
@@ -72,7 +76,12 @@
       "until": "2027-05-14"
     },
     {
-      "n": "TyOm_320",
+      "n": "tyom_320",
+      "type": "temp",
+      "until": "2027-05-16"
+    },
+    {
+      "n": "rorik_stead",
       "type": "temp",
       "until": "2027-05-16"
     },
