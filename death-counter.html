@@ -1109,6 +1109,18 @@
                 return JSON.parse(atob(b));
             } catch (e) { return null; }
         }
+        // Гірлянда (widgets/girlyanda) гасне, коли додається смерть. Та сама адреса вдруге
+        // (джерело просто знову з'явилося на екрані) за нову смерть не рахується.
+        let garland = null;
+        function tellGarland(added) {
+            try {
+                const was = localStorage.getItem('alona_death_last');
+                localStorage.setItem('alona_death_last', location.hash);
+                if (!added || was === location.hash) return;
+                garland = garland || new BroadcastChannel('alona');
+                garland.postMessage({ k: 'death' });
+            } catch (e) {}
+        }
         function applyHash() {
             var d = decodeHash();
             if (!d) return;
@@ -1117,6 +1129,7 @@
             state.count = isNaN(n) ? 0 : Math.max(0, n);
             renderState();
             if (d.a) triggerDeathAnimation();
+            tellGarland(d.a);
         }
         window.addEventListener('hashchange', applyHash);
 

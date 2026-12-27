@@ -1,4 +1,5 @@
-// Ялинка зграї: передає події з Twitch в оверлей (OBS, джерело «Ялинка зграї»).
+// Ялинка й гірлянда зграї: передає події з Twitch в обидва оверлеї в OBS.
+// Фолов, рейд, перше повідомлення на каналі, смерть і сніг показує лише гірлянда, ялинка їх пропускає.
 //
 // Куди вставляти: Streamer.bot → Actions → екшен «Ялинка зграї: події» →
 // Sub-Actions → Add → Core → C# → Execute C# Code → видали приклад, встав увесь цей код → Save and Compile.
@@ -9,6 +10,8 @@
 //   Twitch → Chat → Cheer
 //   Twitch → Subscriptions → Gift Subscription
 //   Twitch → Subscriptions → Gift Bomb
+//   Twitch → Channel → Follow              (для гірлянди)
+//   Twitch → Raid → Raid                   (для гірлянди)
 //   OBS Studio → Streaming Started
 //   OBS Studio → Streaming Stopped
 //   Core → Commands → Command Triggered → !ялинка
@@ -24,6 +27,12 @@
 //   !ялинка вогник Нік       — запалити вогник
 //   !ялинка засвітись        — запалити всю ялинку
 //   !ялинка чисто            — зняти всі прикраси й погасити вогники
+// Лише для гірлянди:
+//   !ялинка фолов Нік        — сніжинка нового фоловера
+//   !ялинка рейд 42 Нік      — світлова хвиля
+//   !ялинка вперше Нік       — золотий вогник
+//   !ялинка смерть           — гірлянда гасне й запалюється назад
+//   !ялинка сніг             — струсити сніг з гілок
 
 using System;
 using Newtonsoft.Json;
@@ -55,6 +64,10 @@ public class CPHInline
         if (nick.Length == 0) nick = login;
         if (login.Length == 0) login = nick.ToLowerInvariant();
 
+        if (ev == "TwitchFollow") return nick.Length == 0 ? true : Send(New("follow", nick, ""));
+
+        if (ev == "TwitchRaid") return Send(New("raid", nick, Arg("viewers")));
+
         if (ev == "TwitchChatMessage")
         {
             // Повідомлення від самого Streamer.bot і від ботів не рахуємо.
@@ -68,6 +81,8 @@ public class CPHInline
             // Службова команда не рахується як повідомлення в чаті.
             if (text.StartsWith("!ялинка", StringComparison.OrdinalIgnoreCase)) return true;
             if (text.ToLowerInvariant().Contains("засвітис")) o["z"] = 1;
+            // Перше повідомлення цієї людини на каналі взагалі.
+            if (Flag("firstMessage")) o["f"] = 1;
             return Send(o);
         }
 
@@ -122,10 +137,19 @@ public class CPHInline
                 JObject o = New("chat", Name(w, s + 1, nick), "");
                 o["id"] = ((string)o["n"]).ToLowerInvariant();
                 return Send(o);
+            case "фолов": return Send(New("follow", Name(w, s + 1, nick), ""));
+            case "рейд": return Send(New("raid", Name(w, s + 2, nick), Num(second, "10")));
+            case "вперше":
+                JObject f = New("chat", Name(w, s + 1, nick), "");
+                f["id"] = ((string)f["n"]).ToLowerInvariant();
+                f["f"] = 1;
+                return Send(f);
+            case "смерть": return Send(New("death"));
+            case "сніг": return Send(New("shake"));
             case "засвітись": return Send(New("party"));
             case "чисто": return Send(New("clear"));
         }
-        CPH.SendMessage("!ялинка: донат 500 Нік · бітси 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · засвітись · чисто", true);
+        CPH.SendMessage("!ялинка: донат 500 Нік · бітси 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · засвітись · чисто · гірлянда: фолов Нік · рейд 42 Нік · вперше Нік · смерть · сніг", true);
         return true;
     }
 
