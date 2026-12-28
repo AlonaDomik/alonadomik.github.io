@@ -28,6 +28,7 @@ https://alonadomik.github.io/widgets/yalynka/index.html
   streamerbot/Yalynka.cs — код для екшена "Ялинка зграї: події" (тригери перелічено на початку файлу)
   донати — з події alona-goal, яку вже надсилає донат-ціль (віджети aperol і bar)
   Цей самий код надсилає події й гірлянді (widgets/girlyanda); фолов, рейд і смерть ялинка пропускає.
+  вітер — від завірюхи (widgets/girlyanda/zaviryuha.html), якщо вона стоїть у тій самій сцені
 
 Необов'язкові параметри адреси
   ?sound=0   — без звуку

@@ -86,6 +86,7 @@
     if (st.don.includes(id)) return; st.don.push(id); st.don = st.don.slice(-60);
     tree.ready.then(() => take({ k: 'donate', n: p.donate.name, v: p.donate.amount }));
   });
+  try { const ch = new BroadcastChannel('alona'); ch.onmessage = e => { if (e.data && e.data.k === 'gale') tree.gale(e.data.v, e.data.drive); }; } catch (e) {}
   addEventListener('pagehide', write);
 
   // ---------- перевірка у звичайному браузері: index.html?demo=1 ----------

@@ -163,7 +163,7 @@ window.Tree = function (cv, opt = {}) {
   const COLS = ['#ff5a36', '#ffb21f', '#ff4fc3', '#4fdcff', '#a56bff', '#6dff8a', '#fff0b0', '#ff7ba8'];
 
   // ---------- стан ----------
-  let topStar = null, parts = [], words = [], floats = [], queue = [], job = null, blaze = 0, dim = 0, chorusT = null, shouts = new Map(), shoutAt = -99, firstShout = -99, partyAt = -999, ord = 1, wasFull = false, nextRoll = 6, roll = null, hop = -9, happy = 0, blinkAt = 3, hand = [475, 655], pile = 0, arm = .66, armV = 0;
+  let topStar = null, parts = [], words = [], floats = [], queue = [], job = null, blaze = 0, dim = 0, chorusT = null, shouts = new Map(), shoutAt = -99, firstShout = -99, partyAt = -999, ord = 1, wasFull = false, nextRoll = 6, roll = null, hop = -9, happy = 0, blinkAt = 3, hand = [475, 655], pile = 0, arm = .66, armV = 0, wind = 0, drive = false, windAt = -9999, gale = 0, away = 0;
   const flakes = Array.from({ length: calm ? 0 : 34 }, () => ({ x: rnd(0, W), y: rnd(-OY, 1050), v: rnd(26, 60), r: rnd(1.6, 4.2), p: rnd(0, TAU) }));
   let hint = 0;
 
@@ -220,11 +220,11 @@ window.Tree = function (cv, opt = {}) {
     const up = q >= 0 ? Math.abs(Math.sin(q / 1.3 * Math.PI * 3)) * 11 * (1 - q / 1.6) : 0, ex = q >= 0 ? 1 : job ? .5 : 0;
     arm += (armTarget(t) - arm) * Math.min(1, dt * 8.5); const lift = clamp((REST - arm) / (REST - UP), 0, 1.1);
     const part = n => ctx.drawImage(img[n], L[n][0], L[n][1]);
-    const group = f => { ctx.save(); ctx.translate(176, 1000 - up); ctx.rotate(lift * .012 + (q >= 0 ? Math.sin(q * 9) * .012 : 0)); ctx.scale(1, 1 + idle * .005 * Math.sin(t * 2.1)); ctx.translate(-176 + ox, -1000 + oy); ctx.scale(K, K); f(); ctx.restore(); };
-    ctx.fillStyle = 'rgba(60,50,130,.34)'; ctx.beginPath(); ctx.ellipse(186, 1003, 112, 11, 0, 0, TAU); ctx.ellipse(292, 1003, 108, 11, 0, 0, TAU); ctx.fill();
+    const go = ease(away), group = f => { if (go >= 1) return; ctx.save(); if (go > 0) { ctx.globalAlpha = 1 - go ** 2; ctx.translate(-250 * go, -130 * Math.sin(Math.PI * go) + 60 * go); } ctx.translate(176, 1000 - up); ctx.rotate(lift * .012 + (q >= 0 ? Math.sin(q * 9) * .012 : 0)); ctx.scale(1, 1 + idle * .005 * Math.sin(t * 2.1)); ctx.translate(-176 + ox, -1000 + oy); ctx.scale(K, K); f(); ctx.restore(); };
+    ctx.fillStyle = 'rgba(60,50,130,.34)'; ctx.beginPath(); if (go < .5) ctx.ellipse(186, 1003, 112, 11, 0, 0, TAU); ctx.moveTo(400, 1003); ctx.ellipse(292, 1003, 108, 11, 0, 0, TAU); ctx.fill();
     group(() => { ctx.save(); ctx.translate(262, 770); ctx.rotate(idle * Math.sin(t * (ex ? 13 : 3.2)) * (ex ? .1 : .035)); ctx.translate(-262, -770); part('tail'); ctx.restore(); part('body'); });
     ctx.save(); ctx.translate(ox, oy); ctx.scale(K, K); part('gift');
-    if (lift < .5) { ctx.fillStyle = `rgba(30,8,70,${.38 * (1 - lift * 2)})`; ctx.beginPath(); ctx.ellipse(600, 622, 38, 9, .1, 0, TAU); ctx.fill(); } ctx.restore();
+    if (lift < .5 && go < .4) { ctx.fillStyle = `rgba(30,8,70,${.38 * (1 - lift * 2)})`; ctx.beginPath(); ctx.ellipse(600, 622, 38, 9, .1, 0, TAU); ctx.fill(); } ctx.restore();
     group(() => {
       ctx.save(); ctx.translate(483, 494); ctx.rotate(arm); ctx.scale(.76 + .24 * Math.min(1, lift), 1);
       const m = ctx.getTransform(), hx = 215, hy = 24; hand = [(m.a * hx + m.c * hy + m.e) / S, (m.b * hx + m.d * hy + m.f) / S - OY];
@@ -244,7 +244,9 @@ window.Tree = function (cv, opt = {}) {
   }
 
   function step(t, dt) {
-    if (!job && queue.length && (!chorusT || t - chorusT.t > 5)) {
+    // завірюха: вітер хитає ялинку, а поки Апероль за кермом, біля ялинки її немає
+    const blow = performance.now() - windAt < 700; gale += ((blow ? wind : 0) - gale) * Math.min(1, dt * 4); away = clamp(away + (blow && drive && (!job || job.done) ? dt * 1.6 : -dt * 1.6), 0, 1);
+    if (!job && queue.length && away === 0 && !(blow && drive) && (!chorusT || t - chorusT.t > 5)) {
       chorusT = null; job = queue.shift(); job.t = t; job.p = 0; if (roll) roll.a = 0; bell(880, 0, .04); }
     if (job) {
       const e = t - job.t, F = job.it.type === 'star' ? 2.4 : calm ? .3 : 1.05;
@@ -275,27 +277,30 @@ window.Tree = function (cv, opt = {}) {
     if (fly && fly[2]) drawFly();
     // промені зірки
     if ((topStar || blaze > 0) && !calm) { ctx.save(); ctx.translate(CX, SY); ctx.globalCompositeOperation = 'lighter'; ctx.rotate(t * .25); const n = 12, R0 = blaze > 0 ? 330 : 150, A = blaze > 0 ? .3 : .16; for (let i = 0; i < n; i++) { ctx.rotate(TAU / n); const R = Math.min(R0, 138 / Math.max(.01, Math.cos(t * .25 + (i + 1) * TAU / n))), g = ctx.createLinearGradient(0, 0, 0, -R); g.addColorStop(0, `rgba(255,214,110,${A})`); g.addColorStop(1, 'rgba(255,170,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-R * .1, -R); ctx.lineTo(R * .1, -R); ctx.fill(); } ctx.restore(); }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, 0, 0); ctx.setTransform(S, 0, 0, S, 0, OY * S);
+    // вітер нахиляє все, що на ялинці, а стовбур унизу лишається на місці
+    const lean = gale * (.036 + .02 * Math.sin(t * 2.1) + .009 * Math.sin(t * 6.3)), FOOT = 985;
+    ctx.setTransform(1, 0, -lean, 1, lean * (FOOT + OY) * S, 0); ctx.drawImage(base, 0, 0); ctx.setTransform(S, 0, -lean * S, S, lean * FOOT * S, OY * S);
     // вогники
     ctx.globalCompositeOperation = 'lighter';
     bulbs.forEach((b, i) => {
       const full = blaze > 0, on = b.on || full; if (!on) return; const col = b.on ? b.col : COLS[i % COLS.length];
       let k = .72 + (calm ? 0 : .28 * Math.sin(t * 2.2 + b.ph)); if (full) k = .8 + .5 * Math.max(0, Math.sin(t * 6 - b.r * 1.1 + i * .05));
-      const age = t - b.on; if (b.on && age < 1.2) k += (1.2 - age) * 1.6; if (b.pulse > t) k += (b.pulse - t) * 1.4; k *= 1 - dim;
+      const age = t - b.on; if (b.on && age < 1.2) k += (1.2 - age) * 1.6; if (b.pulse > t) k += (b.pulse - t) * 1.4; k *= 1 - dim; if (gale > .05) k *= 1 - gale * .5 * (Math.sin(t * 23 + b.ph * 3) > .2 ? 1 : .15);
       const R = 42 + 24 * Math.min(1.6, k); ctx.globalAlpha = clamp(k, 0, 1); ctx.drawImage(glow(col), b.x - R, b.y - R, R * 2, R * 2); if (k > 1) { ctx.globalAlpha = clamp(k - 1, 0, 1); ctx.drawImage(glow(col), b.x - R, b.y - R, R * 2, R * 2); }
     });
     ctx.globalCompositeOperation = 'source-over';
     bulbs.forEach((b, i) => { if (!b.on && blaze <= 0) return; ctx.globalAlpha = 1 - dim * .7; ctx.fillStyle = b.on ? b.col : COLS[i % COLS.length]; ctx.beginPath(); ctx.ellipse(b.x, b.y, 7.4, 9.8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(b.x - 1.7, b.y - 1.8, 3.1, 4.6, 0, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
     // прикраси
-    slots.forEach(s => { const it = s.item; if (!it) return; const a = t - it.t, sw = calm ? 0 : a < 4 ? Math.sin(a * 6.5) * .34 * Math.exp(-a * 1.1) : Math.sin(t * 1.3 + s.x) * .018, z = a < .35 && a > 0 ? 1 + .2 * Math.sin(a / .35 * Math.PI) : 1; ctx.fillStyle = 'rgba(6,14,24,.28)'; ctx.beginPath(); ctx.ellipse(s.x + 8, s.y + 57, 35, 40, 0, 0, TAU); ctx.fill(); if (it.type === 'crystal') { const R = 105 * (it.k || 1); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 + .22 * Math.sin(t * 2.4 + s.x); ctx.drawImage(glow(GEMGLOW[it.c || 0]), s.x - R, s.y + 72 * (it.k || 1) - R, R * 2, R * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } orn(it, s.x, s.y, sw, z); });
+    slots.forEach(s => { const it = s.item; if (!it) return; const a = t - it.t, sw = calm ? 0 : (a < 4 ? Math.sin(a * 6.5) * .34 * Math.exp(-a * 1.1) : Math.sin(t * 1.3 + s.x) * .018) - gale * .5 * (.7 + .3 * Math.sin(t * 5.1 + s.x)), z = a < .35 && a > 0 ? 1 + .2 * Math.sin(a / .35 * Math.PI) : 1; ctx.fillStyle = 'rgba(6,14,24,.28)'; ctx.beginPath(); ctx.ellipse(s.x + 8, s.y + 57, 35, 40, 0, 0, TAU); ctx.fill(); if (it.type === 'crystal') { const R = 105 * (it.k || 1); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 + .22 * Math.sin(t * 2.4 + s.x); ctx.drawImage(glow(GEMGLOW[it.c || 0]), s.x - R, s.y + 72 * (it.k || 1) - R, R * 2, R * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } orn(it, s.x, s.y, sw, z); });
     const st = topStar || { type: 'star', off: 1 }; if (topStar) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#ffc04a'), CX - 136, SY - 136, 272, 272); ctx.globalCompositeOperation = 'source-over'; }
     { const s = make.star(st), z = topStar ? 1.18 + (calm ? 0 : .03 * Math.sin(t * 3)) : .95; ctx.drawImage(s.c, CX - 75 * z, SY - 78 * z, 150 * z, 150 * z); }
+    ctx.setTransform(S, 0, 0, S, 0, OY * S);
     // подарунки під ялинкою
     [['blue', 862, 900, 122], ['pink', 742, 922, 102], ['red', 976, 934, 86], ['violet', 660, 948, 76]].slice(0, pile).forEach(([n, x, y, w]) => { ctx.fillStyle = 'rgba(60,50,130,.34)'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + w * .95, w * .56, 8, 0, 0, TAU); ctx.fill(); ctx.drawImage(img['gift_' + n], x, y, w, w * .96); });
     dog(t, dt);
     if (fly && !fly[2]) drawFly();
     // сніг і частинки
-    ctx.fillStyle = '#fff'; flakes.forEach(f => { const m = blaze > 0 ? 2.2 : 1; f.y += f.v * dt * m; f.x += Math.sin(t + f.p) * 14 * dt; if (f.y > 1050) { f.y = -OY; f.x = rnd(0, W); } ctx.globalAlpha = .75 * clamp(Math.min((f.y + OY) / 120, (1050 - f.y) / 120, f.x / 80, (W - f.x) / 80), 0, 1); ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); });
+    ctx.fillStyle = '#fff'; flakes.forEach(f => { const m = blaze > 0 ? 2.2 : 1; f.y += f.v * dt * m; f.x += (Math.sin(t + f.p) * 14 + gale * 900) * dt; if (f.x > W + 10) f.x = -10; if (f.y > 1050) { f.y = -OY; f.x = rnd(0, W); } ctx.globalAlpha = .75 * clamp(Math.min((f.y + OY) / 120, (1050 - f.y) / 120, f.x / 80, (W - f.x) / 80), 0, 1); ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); });
     parts = parts.filter(p => (p.life -= p.d * dt * .8) > 0); parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.vx *= .985; ctx.globalAlpha = clamp(p.life * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r + t * 2); if (p.star) { const s = p.s * 1.5; ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? s * .28 : s; ctx.lineTo(Math.cos(i * TAU / 8) * r, Math.sin(i * TAU / 8) * r); } ctx.fill(); } else ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .7); ctx.restore(); }); ctx.globalAlpha = 1;
     // підписи
     floats = floats.filter(f => t - f.t < 2.6); floats.forEach(f => { const a = t - f.t; tag(f.s, f.x, f.y - 40 - ease(clamp(a, 0, 1)) * 22, clamp(a * 5, 0, 1) * clamp((2.6 - a) * 2, 0, 1), f.c); });
@@ -306,6 +311,7 @@ window.Tree = function (cv, opt = {}) {
     if (job) { const a = t - job.t, end = 1.5 + (job.it.type === 'star' ? 2.4 : 1.05) + 2.3; bubble(job.say, Math.min(a * 3.5, (end - a) * 4, 1)); }
     else if (chorusT) { const a = t - chorusT.t; bubble(chorusT.say, Math.min(a * 3.5, (7 - a) * 4, 1)); }
     else if (t - shoutAt < 8 && shouts.size) bubble(['Ялинко, засвітись!', 'пишіть «засвітись» у чат', `кричать ${shouts.size} з ${CROWD}`], Math.min((t - firstShout) * 3.5, (8 - t + shoutAt) * 4, 1));
+    if (away > .6) tag('Я за кермом!', 262, 700, clamp((away - .6) * 3, 0, 1), '#ffc53a');
     // плашка-підказка
     const lit = bulbs.filter(b => b.on).length, hs = [`Вогників ${lit} з ${bulbs.length}`, 'Напиши в чат і засвіти вогник', 'Поділись стріком, отримай пряник', 'Пишіть «засвітись» усією зграєю', 'Донати й бітси прикрашають ялинку'][hint];
     fitText(hs, 38, 640); const hf = ctx.font; ctx.fillStyle = 'rgba(32,10,54,.92)'; ctx.beginPath(); ctx.roundRect(220, 1012, 690, 62, 31); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(255,106,43,.62)'; ctx.fillRect(220, 1012, 690 * lit / bulbs.length, 62); ctx.restore();
@@ -338,6 +344,8 @@ window.Tree = function (cv, opt = {}) {
   }
   function party(say) { chorusT = { t: now, say }; partyAt = now; shouts.clear(); shoutAt = -99; blaze = 11; hop = now; happy = now + 5; burst(CX, SY + 40, 120, COLS, 520); chime([523, 659, 784, 1047, 1319, 1568]); }
   const api = {
+    // від завірюхи (widgets/girlyanda/zaviryuha.html): сила вітру 0..1 і чи Апероль за кермом. Без нових повідомлень вітер стихає сам.
+    gale(v, d) { wind = clamp(+v || 0, 0, 1); drive = !!d; windAt = performance.now(); },
     // повідомлення в чаті: новий глядач отримує вогник, знайомий спалахує.
     // Усі вогники зайняті: новому дістається вогник того, хто найдовше мовчить.
     light(id, nick, col) {

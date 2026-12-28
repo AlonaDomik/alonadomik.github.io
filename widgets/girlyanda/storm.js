@@ -26,7 +26,7 @@ window.Storm = function ({ make, put, lg, rg, paw, W, H, FONT }) {
     }
     if (ice > .01) { g.globalAlpha = Math.min(1, ice); g.drawImage(frost, 0, 0, W, H); g.globalAlpha = 1; }
     if (title && title.a > 0) {
-      const x = W / 2 + Math.sin(t * 17) * 2 * I, y = 372, fit = (s, z, w, max) => { do g.font = `${w} ${z}px ${FONT}`; while (g.measureText(s).width > max && (z -= 2) > 20); };
+      const x = W / 2 + Math.sin(t * 17) * 2 * I, y = title.y || 372, fit = (s, z, w, max) => { do g.font = `${w} ${z}px ${FONT}`; while (g.measureText(s).width > max && (z -= 2) > 20); };
       g.save(); g.globalAlpha = title.a; g.translate(x, y); g.rotate(Math.sin(t * 2.3) * .008); g.scale(title.k, title.k); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       const s = title.big; fit(s, 118, 900, 1200); g.strokeStyle = 'rgba(30,10,54,.92)'; g.lineWidth = 22; g.strokeText(s, 0, 0); g.fillStyle = lg(g, 0, -52, 0, 52, '#ffffff', '#d9efff', '#7cc4ff'); g.fillText(s, 0, 0);
       title.names.forEach((n, i) => { const z = title.names.length > 1 ? 40 : 52; fit(n, z, 800, 1050); const w = g.measureText(n).width + 56, yy = 104 + i * 74; g.fillStyle = 'rgba(30,10,54,.92)'; g.strokeStyle = '#ff8a4a'; g.lineWidth = 3; g.beginPath(); g.roundRect(-w / 2, yy - 34, w, 68, 34); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillText(n, 0, yy + 2); }); g.restore();

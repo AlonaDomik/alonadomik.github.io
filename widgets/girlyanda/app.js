@@ -13,8 +13,7 @@
   const ORANGE_EVERY = 30;     // повідомлень за стрім до апельсинової скибочки
   const SNOW_EVERY = 5;        // раз на стільки хвилин з гілок падає порція снігу
   const SNOW_PORTIONS = 4;     // після стількох порцій виїжджає тракторець
-  const STORM_DONATE = 500;    // від цієї суми донат здіймає завірюху на весь екран
-  const STORM_RAID = 1;        // рейд від стількох глядачів теж
+  // пороги завірюхи (донат від 500 ₴, будь-який рейд) — на початку link.js, спільні з zaviryuha.html
   const RECONNECT_MIN = 20;    // якщо ефір перервався менш ніж на стільки хвилин, прикраси лишаються
 
   const q = new URLSearchParams(location.search), DEMO = !!q.get('demo'), KEY = 'alona_girlyanda_v1', now = () => Date.now(), MIN = 60000;
@@ -23,10 +22,10 @@
   const snd = window.Sound(q.get('sound') === '1');   // ?sound=1 вмикає всі звуки
   const G = window.Garland(document.getElementById('cv'), { snd, crowd: Math.max(2, parseInt(q.get('crowd'), 10) || 10), onChange: () => save(),
     onFrame: (t, dt) => L && L.step(t, dt), extraSnow: () => !!L && L.portion(true), busy: () => !!L && L.busy(),
-    onBig: it => { if (L && it.v >= STORM_DONATE) L.storm(it.nick, `донат ${money(it.v)}`, it.v / 5000); } });
+    onBig: it => { if (L && it.v >= window.STORM.donate) L.storm(it.nick, `донат ${money(it.v)}`, it.v / 5000, { e: it.e }); } });
   // сніг унизу й тракторець; ?ground=0 вимикає
   const L = q.get('ground') === '0' ? null : window.Ground(document.getElementById('low'), document.getElementById('fall'), {
-    every: (parseFloat(q.get('every')) || SNOW_EVERY) * 60, portions: SNOW_PORTIONS, snd, toys: window.Toys('Montserrat, "Segoe UI", system-ui, sans-serif'), onChange: () => save(), onDrop: () => G.drop(), onWind: v => G.wind(v) });
+    every: (parseFloat(q.get('every')) || SNOW_EVERY) * 60, portions: SNOW_PORTIONS, snd, toys: window.Toys('Montserrat, "Segoe UI", system-ui, sans-serif'), seen: DEMO ? null : window.StormLink.seen, mark: DEMO ? null : window.StormLink.mark, onChange: () => save(), onDrop: () => G.drop(), onWind: v => G.wind(v) });
   function save() { clearTimeout(timer); timer = setTimeout(write, 600); }
   function write() { if (DEMO) return; try { st.g = G.save(); st.low = L && L.save(); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   function wipe() { G.clear(); if (L) L.clear(); st.count = {}; st.bits = {}; st.best = 0; st.ball = 0; save(); }
@@ -65,12 +64,12 @@
     },
     donate(d) {
       const nick = str(d.n) || 'Анонім', v = num(d.v), why = `донат ${money(v)}`; if (v < DONATE_MIN) return; if (L) L.donate(nick, v);
-      if (v >= DONATE_BIG) G.hang({ type: 'glass', nick, v, k: v >= DONATE_HUGE ? 1.4 : 1.2 }, why);
+      if (v >= DONATE_BIG) G.hang({ type: 'glass', nick, v, e: now(), k: v >= DONATE_HUGE ? 1.4 : 1.2 }, why);
       else G.hang({ type: 'ball', c: st.ball++ % 5, nick, k: v >= 300 ? 1.12 : v >= 200 ? 1.05 : .96 }, why);
       if (v > st.best) { st.best = v; G.hang({ type: 'star', nick }, 'найбільший донат'); }
     },
     follow(d) { G.follow(str(d.n) || 'Новий друг'); },
-    raid(d) { const nick = str(d.n) || 'Рейд', v = Math.round(num(d.v)); const big = !!L && v >= STORM_RAID; if (L) L.raid(nick, v); G.raid(nick, v, big); if (big) L.storm(nick, `рейд: ${v}`, v / 100); },
+    raid(d) { const nick = str(d.n) || 'Рейд', v = Math.round(num(d.v)); const big = !!L && v >= window.STORM.raid; if (L) L.raid(nick, v); G.raid(nick, v, big); if (big) L.storm(nick, `рейд: ${v}`, v / 100); },
     storm(d) { if (L) L.storm(str(d.n) || 'Зграя', 'кличе зиму', .2); },
     death() { G.death(); },
     shake() { G.shake(); },

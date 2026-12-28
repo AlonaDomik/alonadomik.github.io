@@ -144,11 +144,13 @@ window.Ground = function (low, fall, opt = {}) {
 
   // ---------- завірюха ----------
   // blow — мете, calm — стихло, try — тракторець грузне, back — здає назад, hush — пауза, big — їде снігоочисник
-  function storm(nick, sub, k = .3) {
-    const hero = { nick, sub, k: clamp(k, 0, 1), at: Date.now() };
-    if (st && st.phase === 'blow' && now - st.t < st.dur - 1.5) { if (st.heroes.length < 3) st.heroes.push(hero); st.dur = Math.min(20, st.dur + 4); st.show = now; } else if (pend.length < 3) pend.push(hero); changed(); return true;
+  // e — коли прийшла подія, wait — затримка перед початком, keep — скільки чекати, поки сцену покажуть (мс)
+  function storm(nick, sub, k = .3, { e = Date.now(), wait: w = 0, keep = 180000 } = {}) {
+    const hero = { nick, sub, k: clamp(k, 0, 1), e, from: Date.now() + w, till: Date.now() + keep }; if (opt.seen && opt.seen(hero)) return false;
+    if (st && st.phase === 'blow' && now - st.t < st.dur - 1.5) { if (opt.mark) opt.mark([hero]); if (st.heroes.length < 3) st.heroes.push(hero); st.dur = Math.min(20, st.dur + 4); st.show = now; } else if (pend.length < 3) pend.push(hero); changed(); return true;
   }
   function begin(heroes) {
+    if (opt.mark) opt.mark(heroes);
     const p = [rnd(0, 9), rnd(0, 9), rnd(0, 9)], dune = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i * STEP; dune[i] = 96 + 17 * Math.sin(x * .0061 + p[0]) + 11 * Math.sin(x * .014 + p[1]) + 3 * Math.sin(x * .041 + p[2]) + 16 * Math.exp(-((Math.min(x, W - x) / 170) ** 2)); }
     st = { phase: 'blow', t: now, dur: 9 + 6 * Math.max(...heroes.map(h => h.k)), heroes, show: now, I: 0, ice: 0, h0: h.slice(), dune, x: -230, roll: 0, load: 0, jet: 0, stuck: 0 }; flakes = []; goal.fill(0); n = 0; wait = 0; changed();
   }
@@ -178,7 +180,7 @@ window.Ground = function (low, fall, opt = {}) {
     // пелена, іній і напис
     if (st.I > 0 || st.ice > 0) {
       if (fall.style.display !== 'block') fall.style.display = 'block'; FS = fit(fall, FH); fx.setTransform(FS, 0, 0, FS, 0, 0); const q = t - st.show, a = st.phase === 'blow' ? clamp((q - .5) * 3, 0, 1) * clamp((Math.min(st.dur - (t - st.t), 7.5 - q)) * 1.6, 0, 1) : 0;
-      V.draw(fx, t, dt, st.I, st.ice, { a, k: .9 + .1 * ease(clamp((q - .5) * 3, 0, 1)), big: 'ЗАВІРЮХА!', names: st.heroes.map(o => `${o.nick} · ${o.sub}`) });
+      V.draw(fx, t, dt, st.I, st.ice, { a, k: .9 + .1 * ease(clamp((q - .5) * 3, 0, 1)), y: opt.titleY, big: 'ЗАВІРЮХА!', names: st.heroes.map(o => `${o.nick} · ${o.sub}`) });
     } else if (fall.style.display !== 'none') fall.style.display = 'none';
   }
   function say(g, x, y, lines, a) {
@@ -205,7 +207,7 @@ window.Ground = function (low, fall, opt = {}) {
   function fit(c, H) { const r = c.parentNode.getBoundingClientRect(), w = Math.round(clamp(r.width * Math.min(devicePixelRatio || 1, 2), 480, 3840)); if (Math.abs(w - c.width) > 1) { c.width = w; c.height = Math.round(w * H / W); dirty = true; } return w / W; }
   function step(t, dt) {
     now = t; S = fit(low, LH); if (!st) acc += dt;
-    if (!st && !tr && pend.length) { const q = pend.filter(o => Date.now() - o.at < 180000); pend = []; if (q.length) begin(q); }
+    if (!st && !tr && pend.length) { const c = Date.now(); pend = pend.filter(o => c < (o.till || 0) && !(opt.seen && opt.seen(o))); if (pend.some(o => c >= o.from)) { const q = pend; pend = []; begin(q); } }
     if (st) play(t, dt);
     if (acc >= EVERY && !tr && !st) { acc = 0; portion(); }
     // порція падає й лягає
@@ -238,9 +240,9 @@ window.Ground = function (low, fall, opt = {}) {
   const api = {
     step, portion, plow, storm, raid: (nick, v) => load1('raid', nick, v), donate: (nick, v) => load1('don', nick, v), busy: () => !!tr || !!(st && st.phase !== 'blow'), info: () => ({ n, acc: Math.round(acc), snow: Math.round(Math.max(...h)), falling: flakes.length, tractor: tr && Math.round(tr.x), storm: st ? st.phase : pend.length ? 'soon' : null, heroes: st ? st.heroes.length : 0, cars: tr ? tr.cars.length : 0, cargo: [cargo.raid && cargo.raid.nick, cargo.don && cargo.don.nick] }),
     fillUp() { if (st) return; while (n < MAX) land(); h.set(goal); dirty = true; }, clear() { h.fill(0); goal.fill(0); n = 0; acc = 0; wait = 0; if (tr && snd) snd.stop(); tr = null; cargo = { raid: null, don: null }; if (st) { if (snd) snd.stop(); if (opt.onWind) opt.onWind(0); } st = null; pend = []; flakes = []; bits = []; fall.style.display = 'none'; dirty = true; },
-    // якщо джерело оновилось посеред завірюхи, вона почнеться спочатку
+    // завірюха, що ще не почалась, переживе оновлення джерела
     save: () => ({ n, acc: Math.round(acc), g: round(goal), s: st && st.phase !== 'big' ? st.heroes : pend, c: tr ? { raid: cargo.raid || tr.cargo.raid, don: cargo.don || tr.cargo.don } : cargo }),
-    restore(d) { if (!d || !Array.isArray(d.g) || d.g.length !== N) return; n = clamp(d.n | 0, 0, MAX); acc = clamp(+d.acc || 0, 0, EVERY); goal.set(d.g.map(v => +v || 0)); h.set(goal); if (Array.isArray(d.s)) pend = d.s.slice(0, 3); if (d.c) cargo = { raid: d.c.raid || null, don: d.c.don || null }; dirty = true; }
+    restore(d) { if (!d || !Array.isArray(d.g) || d.g.length !== N) return; n = clamp(d.n | 0, 0, MAX); acc = clamp(+d.acc || 0, 0, EVERY); goal.set(d.g.map(v => +v || 0)); h.set(goal); if (Array.isArray(d.s)) pend = d.s.slice(0, 3).map(o => ({ ...o, e: o.e || 0 })); if (d.c) cargo = { raid: d.c.raid || null, don: d.c.don || null }; dirty = true; }
   };
   api.ready = Promise.all(Object.keys(L).map(load)).then(() => { if (Object.keys(L).every(k => img[k])) build(); });
   return api;
