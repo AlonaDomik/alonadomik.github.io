@@ -20,12 +20,14 @@
   let st = { started: 0, stopped: 0, last: 0, count: {}, best: 0, bits: {}, don: [], ball: 0, g: null, low: null }, timer = 0;
 
   const snd = window.Sound(q.get('sound') === '1');   // ?sound=1 вмикає всі звуки
+  // новорічний відлік і салют: працює сам за годинником, ?ny=20 — репетиція на 20 секунд
+  const NY = window.NewYear({ cv: document.getElementById('salute'), text: true, area: [90, 1830, 180, 480, 200], low: [560, 560, 700], snd, onStart: () => snd.rustle(.6), onGo: () => G.newyear() });
   const G = window.Garland(document.getElementById('cv'), { snd, crowd: Math.max(2, parseInt(q.get('crowd'), 10) || 10), onChange: () => save(),
-    onFrame: (t, dt) => L && L.step(t, dt), extraSnow: () => !!L && L.portion(true), busy: () => !!L && L.busy(),
+    ny: NY, onFrame: (t, dt) => { NY.step(t); if (L) L.step(t, dt); }, extraSnow: () => !!L && L.portion(true), busy: () => !!L && L.busy(),
     onBig: it => { if (L && it.v >= window.STORM.donate) L.storm(it.nick, `донат ${money(it.v)}`, it.v / 5000, { e: it.e }); } });
   // сніг унизу й тракторець; ?ground=0 вимикає
   const L = q.get('ground') === '0' ? null : window.Ground(document.getElementById('low'), document.getElementById('fall'), {
-    every: (parseFloat(q.get('every')) || SNOW_EVERY) * 60, portions: SNOW_PORTIONS, snd, toys: window.Toys('Montserrat, "Segoe UI", system-ui, sans-serif'), seen: DEMO ? null : window.StormLink.seen, mark: DEMO ? null : window.StormLink.mark, onChange: () => save(), onDrop: () => G.drop(), onWind: v => G.wind(v) });
+    every: (parseFloat(q.get('every')) || SNOW_EVERY) * 60, portions: SNOW_PORTIONS, snd, toys: window.Toys('Montserrat, "Segoe UI", system-ui, sans-serif'), seen: DEMO ? null : window.StormLink.seen, mark: DEMO ? null : window.StormLink.mark, onChange: () => save(), hold: () => NY.busy(), onDrop: () => G.drop(), onWind: v => G.wind(v) });
   function save() { clearTimeout(timer); timer = setTimeout(write, 600); }
   function write() { if (DEMO) return; try { st.g = G.save(); st.low = L && L.save(); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   function wipe() { G.clear(); if (L) L.clear(); st.count = {}; st.bits = {}; st.best = 0; st.ball = 0; save(); }
@@ -78,6 +80,7 @@
     shake() { G.shake(); },
     plow() { if (L) L.plow(); },
     party() { G.party(); },
+    newyear(d) { NY.trial(num(d.v) || 20); },
     clear() { wipe(); },
     // Новий ефір — чиста гірлянда. Коротке перепідключення прикраси не стирає.
     start() {
@@ -112,5 +115,5 @@
       setInterval(() => take({ k: 'chat', n: N[Math.floor(Math.random() * N.length)] }), 1900);
     });
   }
-  window.girlyanda = { G, L, take, state: () => st };
+  window.girlyanda = { G, L, NY, take, state: () => st };
 })();

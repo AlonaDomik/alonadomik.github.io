@@ -207,7 +207,7 @@ window.Ground = function (low, fall, opt = {}) {
   function fit(c, H) { const r = c.parentNode.getBoundingClientRect(), w = Math.round(clamp(r.width * Math.min(devicePixelRatio || 1, 2), 480, 3840)); if (Math.abs(w - c.width) > 1) { c.width = w; c.height = Math.round(w * H / W); dirty = true; } return w / W; }
   function step(t, dt) {
     now = t; S = fit(low, LH); if (!st) acc += dt;
-    if (!st && !tr && pend.length) { const c = Date.now(); pend = pend.filter(o => c < (o.till || 0) && !(opt.seen && opt.seen(o))); if (pend.some(o => c >= o.from)) { const q = pend; pend = []; begin(q); } }
+    if (!st && !tr && pend.length && !(opt.hold && opt.hold())) { const c = Date.now(); pend = pend.filter(o => c < (o.till || 0) && !(opt.seen && opt.seen(o))); if (pend.some(o => c >= o.from)) { const q = pend; pend = []; begin(q); } }
     if (st) play(t, dt);
     if (acc >= EVERY && !tr && !st) { acc = 0; portion(); }
     // порція падає й лягає
@@ -218,7 +218,7 @@ window.Ground = function (low, fall, opt = {}) {
     }
     const grow = now - lastDrop > 2.4 || !flakes.length; let moving = false;
     if (!tr && !st && grow) for (let i = 0; i < N; i++) { const d = goal[i] - h[i]; if (Math.abs(d) > .04) { h[i] += clamp(d, -dt * 1.2, dt * Math.max(2.2, d * .7)); moving = true; } }
-    if (n >= MAX && !tr && !st && !flakes.length && !moving && (wait += dt) > 3) plow();
+    if (n >= MAX && !tr && !st && !(opt.hold && opt.hold()) && !flakes.length && !moving && (wait += dt) > 3) plow();
     // тракторець їде
     if (tr) {
       const e = t - tr.t, v = 215 * ease(clamp(e / 1.2, 0, 1)); tr.x += v * dt; const blade = tr.x + 184, lim = Math.min(N, Math.floor(blade / STEP)); let got = 0;

@@ -15,8 +15,10 @@
   const q = new URLSearchParams(location.search), KEY = 'alona_yalynka_v1', now = () => Date.now(), MIN = 60000;
   let st = { started: 0, stopped: 0, last: 0, count: {}, best: 0, bits: {}, don: [], ball: 1, tree: null }, timer = 0;
 
+  // новорічний відлік і салют (novyrik.js лежить поруч із гірляндою): працює сам за годинником, ?ny=20 — репетиція на 20 секунд
+  const NY = window.NewYear({ area: [140, 1000, -225, 130, 122], snd: window.Sound(q.get('sound') !== '0'), onStart: () => tree.nystart(), onGo: y => tree.newyear(y) });
   const tree = window.Tree(document.getElementById('cv'), {
-    sound: q.get('sound') !== '0', crowd: Math.max(2, parseInt(q.get('crowd'), 10) || 10), onChange: () => save()
+    sound: q.get('sound') !== '0', crowd: Math.max(2, parseInt(q.get('crowd'), 10) || 10), ny: NY, onChange: () => save()
   });
   function save() { clearTimeout(timer); timer = setTimeout(write, 600); }
   function write() { if (q.get('demo')) return; try { st.tree = tree.save(); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
@@ -68,6 +70,7 @@
       if (v > st.best) { st.best = v; tree.hang({ type: 'star', nick }, [nick, 'найбільший донат стріму', 'Тобі зірка!']); }
     },
     party() { tree.party(['Засвітилась!', 'зграя розбудила ялинку', 'Гав! Яка краса!']); },
+    newyear(d) { NY.trial(num(d.v) || 20); },
     clear() { wipe(); },
     // Новий ефір — чиста ялинка. Коротке перепідключення прикраси не стирає.
     start() {
@@ -103,5 +106,5 @@
       setTimeout(() => N.slice(0, 10).forEach((n, i) => setTimeout(() => take({ k: 'chat', n, z: 1 }), i * 500)), 45000);
     });
   }
-  window.yalynka = { tree, take, state: () => st };
+  window.yalynka = { tree, NY, take, state: () => st };
 })();

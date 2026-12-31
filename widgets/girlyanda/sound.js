@@ -3,7 +3,7 @@
    engine(рівень, навантаження, збоку) треба кликати щокадру: якщо сцену сховали, мотор сам стихає. */
 window.Sound = function (on, ctx) {
   let ac = ctx || null, out = null, white = null, eng = null; const rnd = (a, b) => a + Math.random() * (b - a);
-  const api = { on: !!on, bell, rustle, fall, horn, beep, wind, engine, stop }; let air = null;
+  const api = { on: !!on, bell, rustle, fall, horn, beep, boom, wind, engine, stop }; let air = null;
   function ready() {
     if (!api.on) return false;
     try {
@@ -36,6 +36,12 @@ window.Sound = function (on, ctx) {
   }
   // задній хід
   function beep() { if (!ready()) return; const t = ac.currentTime + .01, o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = 1150; o.connect(env(t, .01, .045, .22)); o.start(t); o.stop(t + .3); }
+  // салют: глухий удар і тріск іскор
+  function boom(side = 0, k = 1) {
+    if (!ready()) return; const t = ac.currentTime + .01, p = ac.createStereoPanner(), o = ac.createOscillator(), g = env(t, .006, .3 * k, .55); p.pan.value = Math.max(-.7, Math.min(.7, side)); g.disconnect(); g.connect(p); p.connect(out);
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + .4); o.connect(g); o.start(t); o.stop(t + .65); hiss(t, .5, 'lowpass', 1400, 180, .4, .008, .16 * k);
+    for (let i = 0; i < 9; i++) hiss(t + .45 + rnd(0, 1), .05, 'highpass', 4200, 3000, .5, .004, rnd(.02, .05) * k);
+  }
   // виття вітру; кликати щокадру, без викликів стихає само
   function wind(level) {
     if (!ready()) return; const t = ac.currentTime;

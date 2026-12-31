@@ -1,5 +1,5 @@
 /* Гірлянда зграї: малювання й анімація. Смуга 1920 x 300 угорі прозорого кадру 1920 x 1080.
-   Події й збереження стану — в app.js. Тут: Garland(canvas, {snd, crowd, roll, onChange, onFrame, extraSnow, onBig, busy}) */
+   Події й збереження стану — в app.js. Тут: Garland(canvas, {snd, crowd, roll, onChange, onFrame, extraSnow, onBig, busy, ny}) */
 window.Garland = function (cv, opt = {}) {
   const W = 1920, H = 300, ctx = cv.getContext('2d'), FONT = 'Montserrat, "Segoe UI", system-ui, sans-serif';
   const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -22,6 +22,7 @@ window.Garland = function (cv, opt = {}) {
   // спершу запалюються бічні вогники, середина — останньою
   // вогники за головою шпіца на донат-цілі глядачам не видно, тому вони останні
   const HID = opt.hid || [1700, 1866]; bulbs.forEach(b => b.low = b.x0 > HID[0] && b.x0 < HID[1] ? 2 : b.mid ? 1 : 0);
+  const fade = bulbs.slice().sort((a, b) => Math.abs(a.x0 - 962) - Math.abs(b.x0 - 962)); fade.forEach((b, i) => b.last = i);      // новорічний відлік: гаснуть від країв до середини
   const fill = bulbs.slice().sort((a, b) => a.low - b.low || (a.x0 * 7919) % 101 - (b.x0 * 7919) % 101);
   // місця для іграшок: big — обидва вільні проміжки обабіч середини, туди йдуть донати й бітси
   const slots = [[52, 34, 0], [114, 40, 0], [176, 32, 0], [400, 44, 0], [468, 47, 0], [524, 34, 0], [588, 52, 1], [648, 64, 1], [702, 42, 1], [1226, 46, 1], [1284, 62, 1], [1404, 58, 1], [1462, 56, 1], [1550, 34, 0], [1616, 38, 0]]
@@ -128,13 +129,14 @@ window.Garland = function (cv, opt = {}) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(fir, 0, 0); ctx.setTransform(S, 0, 0, S, 0, 0); ctx.lineCap = ctx.lineJoin = 'round';
     // дріт: два перекручені кольори
     [[4.2, 'rgba(3,12,12,.75)', 0], [2.6, '#1d5a48', 0], [1.1, '#4e9a7c', -.8]].forEach(([w, c, dy]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); sw.forEach(s => { for (let i = 0; i <= 18; i++) { const [x, y] = at(s, i / 18); ctx[i || s !== sw[0] ? 'lineTo' : 'moveTo'](x, y + dy); } }); ctx.stroke(); });
-    const dead = t - deadAt;
+    const dead = t - deadAt, ny = opt.ny ? opt.ny.lights(BULBS) : null;
     bulbs.forEach((b, i) => {
       const [x, y] = at(b.s, b.t); b.x = x; b.y = y; b.r = clamp(-b.s.v * .004 - b.s.o * .012, -.5, .5) + Math.sin(t * 1.4 + b.ph) * .06 - gale * (b.mid ? .5 : .85) * (.72 + .28 * Math.sin(t * 7.3 + b.ph));
       let lit = b.on || blaze > 0 || wave, k = .74 + .2 * Math.sin(t * 1.9 + b.ph);
-      if (blaze > 0) k = .7 + .6 * Math.max(0, Math.sin(t * 7 - i * .55)); if (wave) { const d = Math.abs(b.x - wave.x); k = (b.on ? .55 : 0) + 1.5 * Math.exp(-((d / 190) ** 2)); if (!b.on && k < .08) lit = false; }
+      if (blaze > 0) k = .7 + .6 * Math.max(0, Math.sin(t * 7 - i * .55)); if (wave) { const d = Math.abs(b.x - wave.x); k = (blaze > 0 ? k : b.on ? .55 : 0) + 1.5 * Math.exp(-((d / 190) ** 2)); if (!b.on && k < .08 && blaze <= 0) lit = false; }
       const age = t - b.on; if (b.on && age < 1.2) k += (1.2 - age) * 1.3; if (b.pulse > t) k += (b.pulse - t) * 1.2;
-      if (gale > .05) k *= 1 - gale * .55 * (Math.sin(t * 23 + b.ph * 3) > .2 ? 1 : .15); if (dead < 6) { const on = 2 + b.x0 / W * 2.2; k *= dead < .45 ? (Math.sin(dead * 70 + i) > 0 ? 1 : .15) : dead < on ? 0 : dead < on + .25 ? 1.7 : 1; } b.lit = lit && k > .02; b.k = k;
+      if (gale > .05) k *= 1 - gale * .55 * (Math.sin(t * 23 + b.ph * 3) > .2 ? 1 : .15); if (dead < 6) { const on = 2 + b.x0 / W * 2.2; k *= dead < .45 ? (Math.sin(dead * 70 + i) > 0 ? 1 : .15) : dead < on ? 0 : dead < on + .25 ? 1.7 : 1; } if (ny !== null) { const was = b.ny !== 0; lit = b.last < ny; k = lit ? .8 + .25 * Math.sin(t * 2.4 + b.ph) + (b.last === ny - 1 ? .5 * Math.abs(Math.sin(t * 9)) : 0) : 0; if (was && !lit) burst(x, y + 12, b.mid ? 5 : 9, [b.on ? b.col : COLS[i % 8], '#fff'], 70); b.ny = lit ? 1 : 0; } else b.ny = 1;
+      b.lit = lit && k > .02; b.k = k;
     });
     ctx.globalCompositeOperation = 'lighter';
     bulbs.forEach((b, i) => { if (!b.lit) return; const z = b.mid ? .5 : 1, R = (24 + 15 * Math.min(1.7, b.k)) * z, c = glow(b.on ? b.col : COLS[i % 8]); ctx.globalAlpha = clamp(b.k * .8, 0, 1) * (b.mid ? .7 : 1); ctx.drawImage(c, b.x - R, b.y + 12 * z - R, R * 2, R * 2); if (b.k > 1) { ctx.globalAlpha = clamp((b.k - 1) * .6, 0, .5); ctx.drawImage(c, b.x - R * 1.3, b.y + 12 * z - R * 1.3, R * 2.6, R * 2.6); } });
@@ -207,6 +209,8 @@ window.Garland = function (cv, opt = {}) {
       if (shouts.size >= CROWD) return api.party(); tag('засвітись!', `кричать ${shouts.size} з ${CROWD}`, 1350, 168, '#ffb21f', 6);
     },
     party() { shouts.clear(); if (asleep()) return; partyAt = now; blaze = 7; energy = 1.4; snowfall(.7); sw.forEach(s => { s.u += s.mid ? 10 : 60; }); chime([523, 659, 784, 1047, 1319]); },
+    // 00:00: усе спалахує
+    newyear() { deadAt = -99; blaze = 16; energy = 1.4; level = Math.max(level, .8); snowfall(1.2); wave = { x: -200, p: -200, n: 3 }; sw.forEach(s => { s.u += s.mid ? 12 : 90; }); },
     follow(nick) { if (asleep() || falls.length > 3) return; const x = wave || falls.length % 2 ? rnd(590, 670) : rnd(1290, 1410); falls.push({ x, t: now }); tag(nick, 'тепер зі зграєю', x, 158, '#8fdcff', 4.8); chime([1047, 1319]); },
     raid(nick, n, storm) { if (asleep()) return; wave = { x: -200, p: -200, n: 3 }; energy = 1.4; snowfall(1); if (!storm) tag(nick, n > 0 ? `рейд: ${n}` : 'рейд!', 1350, 168, '#ffc02e', 7, 25); chime([392, 523, 659, 784]); },
     death() { if (asleep() || now - deadAt < 2.5) return; deadAt = now; push(960, 1); push(300, .8); push(1600, .8); },

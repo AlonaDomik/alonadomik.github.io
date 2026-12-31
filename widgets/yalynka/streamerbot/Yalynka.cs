@@ -30,6 +30,8 @@
 //   !ялинка зняти Нік        — зняти шарик цього глядача
 //   !ялинка засвітись        — запалити всю ялинку
 //   !ялинка чисто            — зняти всі прикраси й погасити вогники
+//   !ялинка відлік           — репетиція новорічного відліку на 20 секунд (справжній іде сам 31 грудня о 23:59)
+//   !ялинка оновити          — перезавантажити джерела ялинки, гірлянди й завірюхи в OBS після оновлення на сайті
 // Лише для гірлянди:
 //   !ялинка фолов Нік        — сніжинка нового фоловера
 //   !ялинка рейд 42 Нік      — світлова хвиля
@@ -171,8 +173,45 @@ public class CPHInline
             case "завірюха": return Send(New("storm", Name(w, s + 1, nick), ""));
             case "засвітись": return Send(New("party"));
             case "чисто": return Send(New("clear"));
+            case "відлік": return Send(New("newyear", "", Num(second, "20")));
+            case "оновити": return Refresh();
         }
-        CPH.SendMessage("!ялинка: донат 500 Нік · бітси 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · шарик Нік · зняти Нік · засвітись · чисто · гірлянда: фолов Нік · рейд 42 Нік · вперше Нік · смерть · сніг · трактор · завірюха Нік", true);
+        CPH.SendMessage("!ялинка: донат 500 Нік · бітси 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · шарик Нік · зняти Нік · засвітись · чисто · відлік · оновити · гірлянда: фолов Нік · рейд 42 Нік · вперше Нік · смерть · сніг · трактор · завірюха Нік", true);
+        return true;
+    }
+
+    // ---------- оновлення джерел ----------
+    // Те саме, що кнопка «Оновити кеш поточної сторінки» у властивостях джерела «Браузер». Прикраси при цьому лишаються.
+    private bool Refresh()
+    {
+        try
+        {
+            if (!CPH.ObsIsConnected(ObsConnection))
+            {
+                CPH.SendMessage("OBS зараз не на зв'язку зі Streamer.bot", true);
+                return true;
+            }
+            JObject ask = new JObject();
+            ask["inputKind"] = "browser_source";
+            JArray inputs = JObject.Parse(CPH.ObsSendRaw("GetInputList", ask.ToString(Formatting.None), ObsConnection))["inputs"] as JArray;
+            int n = 0;
+            if (inputs != null) foreach (JToken input in inputs)
+            {
+                JObject one = new JObject();
+                one["inputName"] = (string)input["inputName"];
+                JObject settings = JObject.Parse(CPH.ObsSendRaw("GetInputSettings", one.ToString(Formatting.None), ObsConnection))["inputSettings"] as JObject;
+                string url = settings == null ? "" : (string)settings["url"] ?? "";
+                if (!url.Contains("/widgets/yalynka/") && !url.Contains("/widgets/girlyanda/")) continue;
+                one["propertyName"] = "refreshnocache";
+                CPH.ObsSendRaw("PressInputPropertiesButton", one.ToString(Formatting.None), ObsConnection);
+                n++;
+            }
+            CPH.SendMessage(n > 0 ? "Оновлено джерел: " + n : "Джерел ялинки й гірлянди в OBS не знайшлося", true);
+        }
+        catch (Exception ex)
+        {
+            CPH.LogWarn("[Ялинка] Не вдалося оновити джерела: " + ex.Message);
+        }
         return true;
     }
 

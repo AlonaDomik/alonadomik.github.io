@@ -1,5 +1,5 @@
 /* Ялинка зграї: малювання й анімація. Сцена 1130 x 1440, масштабується під розмір джерела в OBS.
-   Події й збереження стану — в app.js. Тут: Tree(canvas, {sound, crowd, onChange}) */
+   Події й збереження стану — в app.js. Тут: Tree(canvas, {sound, crowd, onChange, ny}) */
 window.Tree = function (cv, opt = {}) {
   const W = 1130, H = 1440, OY = 360, CX = 645, SY = -222, ctx = cv.getContext('2d');
   const calm = false, CROWD = opt.crowd || 10, changed = () => opt.onChange && opt.onChange();
@@ -46,6 +46,9 @@ window.Tree = function (cv, opt = {}) {
     }
   });
   bulbs.sort((a, b) => b.r - a.r || ((a.x * 7919) % 101) - ((b.x * 7919) % 101));
+
+  // новорічний відлік: вогники гаснуть знизу вгору, останні — під зіркою
+  bulbs.slice().sort((a, b) => a.r - b.r || Math.abs(a.x - CX) - Math.abs(b.x - CX)).forEach((b, i) => b.last = i); const NY = opt.ny;
 
   const slots = [
     [572, 252, 0], [640, 262, 0], [528, 338, 0], [604, 352, 0], [676, 336, 0],
@@ -164,7 +167,7 @@ window.Tree = function (cv, opt = {}) {
   const COLS = ['#ff5a36', '#ffb21f', '#ff4fc3', '#4fdcff', '#a56bff', '#6dff8a', '#fff0b0', '#ff7ba8'];
 
   // ---------- стан ----------
-  let topStar = null, parts = [], words = [], floats = [], queue = [], job = null, blaze = 0, dim = 0, chorusT = null, shouts = new Map(), shoutAt = -99, firstShout = -99, partyAt = -999, ord = 1, wasFull = false, nextRoll = 6, roll = null, hop = -9, happy = 0, blinkAt = 3, hand = [475, 655], pile = 0, arm = .66, armV = 0, wind = 0, drive = false, windAt = -9999, gale = 0, away = 0;
+  let topStar = null, parts = [], words = [], floats = [], queue = [], job = null, blaze = 0, dim = 0, chorusT = null, shouts = new Map(), shoutAt = -99, firstShout = -99, partyAt = -999, ord = 1, wasFull = false, nextRoll = 6, roll = null, hop = -9, happy = 0, blinkAt = 3, hand = [475, 655], pile = 0, arm = .66, armV = 0, wind = 0, drive = false, windAt = -9999, gale = 0, away = 0, nyAt = -99;
   const flakes = Array.from({ length: calm ? 0 : 34 }, () => ({ x: rnd(0, W), y: rnd(-OY, 1050), v: rnd(26, 60), r: rnd(1.6, 4.2), p: rnd(0, TAU) }));
   let hint = 0;
 
@@ -195,7 +198,7 @@ window.Tree = function (cv, opt = {}) {
     ctx.fillStyle = 'rgba(32,10,54,.94)'; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 28, w, 56, 28); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${sz}px ${FONT}`; ctx.fillText(t, x, y + 1); ctx.restore();
   }
-  function bubble(b, a) {
+  function bubble(b, a, count) {
     if (a <= 0) return; const k = .85 + .15 * back(clamp(a, 0, 1)), x = 8, y = 20, w = 468, h = 240, q = 34;
     ctx.save(); ctx.globalAlpha = clamp(a * 1.4, 0, 1); ctx.translate(200, 470); ctx.scale(k, k); ctx.translate(-200, -470);
     ctx.beginPath(); ctx.moveTo(x + q, y); ctx.lineTo(x + w - q, y); ctx.arcTo(x + w, y, x + w, y + q, q); ctx.lineTo(x + w, y + h - q); ctx.arcTo(x + w, y + h, x + w - q, y + h, q);
@@ -203,6 +206,7 @@ window.Tree = function (cv, opt = {}) {
     const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#ff7e29'); g.addColorStop(.55, '#ff3df0'); g.addColorStop(1, '#66e4ff');
     ctx.fillStyle = 'rgba(32,10,54,.95)'; ctx.fill(); ctx.strokeStyle = g; ctx.lineWidth = 5.5; ctx.lineJoin = 'round'; ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const m = x + w / 2;
+    if (count) { ctx.fillStyle = '#ffc53a'; fitText(b[0], count, w - 60, 900); ctx.fillText(b[0], m, y + 98); ctx.fillStyle = '#e6cfff'; fitText(b[1], 42, w - 44, 800); ctx.fillText(b[1], m, y + 194); ctx.restore(); return; }
     ctx.fillStyle = '#fff'; fitText(b[0], 56, w - 44, 900); ctx.fillText(b[0], m, y + 64);
     ctx.fillStyle = '#e6cfff'; fitText(b[1], 39, w - 44, 700); ctx.fillText(b[1], m, y + 126);
     ctx.fillStyle = '#ffb27a'; fitText(b[2], 39, w - 44, 800); ctx.fillText(b[2], m, y + 184); ctx.restore();
@@ -247,7 +251,7 @@ window.Tree = function (cv, opt = {}) {
   function step(t, dt) {
     // завірюха: вітер хитає ялинку, а поки Апероль за кермом, біля ялинки її немає
     const blow = performance.now() - windAt < 700; gale += ((blow ? wind : 0) - gale) * Math.min(1, dt * 4); away = clamp(away + (blow && drive && (!job || job.done) ? dt * 1.6 : -dt * 1.6), 0, 1);
-    if (!job && queue.length && away === 0 && !(blow && drive) && (!chorusT || t - chorusT.t > 5)) {
+    if (!job && queue.length && away === 0 && !(blow && drive) && !(NY && NY.soon()) && (!chorusT || t - chorusT.t > 5)) {
       chorusT = null; job = queue.shift(); job.t = t; job.p = 0; if (roll) roll.a = 0; bell(880, 0, .04); }
     if (job) {
       const e = t - job.t, F = job.it.type === 'star' ? 2.4 : calm ? .3 : 1.05;
@@ -263,7 +267,7 @@ window.Tree = function (cv, opt = {}) {
     shouts.forEach((at, id) => { if (t - at > 120) shouts.delete(id); });
     const wait = !chorusT && t - shoutAt < 9 ? .78 * Math.min(1, shouts.size / CROWD) : 0;
     dim += (wait - dim) * Math.min(1, dt * 3);
-    if (chorusT) { const e = t - chorusT.t; dim = 0; if (e < 5 && Math.random() < dt * 5) burst(rnd(400, 980), rnd(-40, 700), 14, COLS, 240); if (e > 1.5 && !chorusT.hop) { chorusT.hop = true; hop = t; } if (e > 7) chorusT = null; }
+    if (chorusT) { const e = t - chorusT.t; dim = 0; if (e < 5 && Math.random() < dt * 5) burst(rnd(400, 980), rnd(-40, 700), 14, COLS, 240); if (e > 1.5 && !chorusT.hop) { chorusT.hop = true; hop = t; } if (e > (chorusT.long || 7)) chorusT = null; }
     blaze = Math.max(0, blaze - dt);
     if (!job && !chorusT && t > nextRoll) { const f = slots.filter(s => s.item); nextRoll = t + 4.4; if (f.length) { roll = { s: pick(f), t }; roll.s.item.t = t - .6; } }
     hint = Math.floor(t / 6) % 5;
@@ -274,6 +278,7 @@ window.Tree = function (cv, opt = {}) {
     const t = ts / 1000, dt = Math.min(.05, t - last); last = now = t; step(t, dt);
     ctx.setTransform(S, 0, 0, S, 0, OY * S); ctx.clearRect(0, -OY, W, H); ctx.imageSmoothingQuality = 'high';
     let fly = null; if (job && job.f !== undefined && !job.done) { const p = flyPos(job, job.f); fly = p; }
+    const ny = NY ? NY.lights(bulbs.length) : null; if (NY) { NY.step(t); NY.draw(ctx); }
     const drawFly = () => orn(job.it, fly[0], fly[1] - (job.it.type === 'star' ? 0 : 0), (job.it.type === 'star' ? job.f * 6 * (1 - job.f) : Math.sin(t * 9) * .22), mixv(.86, 1, job.f));
     if (fly && fly[2]) drawFly();
     // промені зірки
@@ -284,13 +289,13 @@ window.Tree = function (cv, opt = {}) {
     // вогники
     ctx.globalCompositeOperation = 'lighter';
     bulbs.forEach((b, i) => {
-      const full = blaze > 0, on = b.on || full; if (!on) return; const col = b.on ? b.col : COLS[i % COLS.length];
-      let k = .72 + (calm ? 0 : .28 * Math.sin(t * 2.2 + b.ph)); if (full) k = .8 + .5 * Math.max(0, Math.sin(t * 6 - b.r * 1.1 + i * .05));
+      const full = blaze > 0 || ny !== null, on = ny !== null ? b.last < ny : b.on || full; if (ny !== null && !on && b.ny !== 0) burst(b.x, b.y, 7, [b.on ? b.col : COLS[i % 8], '#fff'], 110); b.ny = on ? 1 : 0; if (!on) return; const col = b.on ? b.col : COLS[i % COLS.length];
+      let k = .72 + (calm ? 0 : .28 * Math.sin(t * 2.2 + b.ph)); if (ny === null && full) k = .8 + .5 * Math.max(0, Math.sin(t * 6 - b.r * 1.1 + i * .05));
       const age = t - b.on; if (b.on && age < 1.2) k += (1.2 - age) * 1.6; if (b.pulse > t) k += (b.pulse - t) * 1.4; k *= 1 - dim; if (gale > .05) k *= 1 - gale * .5 * (Math.sin(t * 23 + b.ph * 3) > .2 ? 1 : .15);
       const R = 42 + 24 * Math.min(1.6, k); ctx.globalAlpha = clamp(k, 0, 1); ctx.drawImage(glow(col), b.x - R, b.y - R, R * 2, R * 2); if (k > 1) { ctx.globalAlpha = clamp(k - 1, 0, 1); ctx.drawImage(glow(col), b.x - R, b.y - R, R * 2, R * 2); }
     });
     ctx.globalCompositeOperation = 'source-over';
-    bulbs.forEach((b, i) => { if (!b.on && blaze <= 0) return; ctx.globalAlpha = 1 - dim * .7; ctx.fillStyle = b.on ? b.col : COLS[i % COLS.length]; ctx.beginPath(); ctx.ellipse(b.x, b.y, 7.4, 9.8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(b.x - 1.7, b.y - 1.8, 3.1, 4.6, 0, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
+    bulbs.forEach((b, i) => { if (ny !== null ? b.last >= ny : !b.on && blaze <= 0) return; ctx.globalAlpha = 1 - dim * .7; ctx.fillStyle = b.on ? b.col : COLS[i % COLS.length]; ctx.beginPath(); ctx.ellipse(b.x, b.y, 7.4, 9.8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(b.x - 1.7, b.y - 1.8, 3.1, 4.6, 0, 0, TAU); ctx.fill(); }); ctx.globalAlpha = 1;
     // прикраси
     slots.forEach(s => { const it = s.item; if (!it) return; const a = t - it.t, sw = calm ? 0 : (a < 4 ? Math.sin(a * 6.5) * .34 * Math.exp(-a * 1.1) : Math.sin(t * 1.3 + s.x) * .018) - gale * .5 * (.7 + .3 * Math.sin(t * 5.1 + s.x)), z = a < .35 && a > 0 ? 1 + .2 * Math.sin(a / .35 * Math.PI) : 1; ctx.fillStyle = 'rgba(6,14,24,.28)'; ctx.beginPath(); ctx.ellipse(s.x + 8, s.y + 57, 35, 40, 0, 0, TAU); ctx.fill(); if (it.type === 'crystal') { const R = 105 * (it.k || 1); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 + .22 * Math.sin(t * 2.4 + s.x); ctx.drawImage(glow(GEMGLOW[it.c || 0]), s.x - R, s.y + 72 * (it.k || 1) - R, R * 2, R * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } orn(it, s.x, s.y, sw, z); });
     const st = topStar || { type: 'star', off: 1 }; if (topStar) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('#ffc04a'), CX - 136, SY - 136, 272, 272); ctx.globalCompositeOperation = 'source-over'; }
@@ -310,7 +315,8 @@ window.Tree = function (cv, opt = {}) {
     if (roll && roll.a !== 0) { const a = t - roll.t; if (a < 3.2 && roll.s.item) tag(roll.s.item.nick, roll.s.x, roll.s.y - 32, clamp(a * 4, 0, 1) * clamp((3.2 - a) * 2, 0, 1)); }
     words = words.filter(w => t - w.t < 2.6); words.forEach(w => { const a = t - w.t; ctx.globalAlpha = clamp(a * 5, 0, 1) * clamp((2.6 - a) * 1.6, 0, 1); ctx.font = `900 54px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(32,10,54,.9)'; const x = clamp(w.x, 320, W - 310); ctx.strokeText(w.s, x, w.y - a * 360); ctx.fillStyle = '#ffe9a0'; ctx.fillText(w.s, x, w.y - a * 360); }); ctx.globalAlpha = 1;
     if (job) { const a = t - job.t, end = 1.5 + (job.it.type === 'star' ? 2.4 : 1.05) + 2.3; bubble(job.say, Math.min(a * 3.5, (end - a) * 4, 1)); }
-    else if (chorusT) { const a = t - chorusT.t; bubble(chorusT.say, Math.min(a * 3.5, (7 - a) * 4, 1)); }
+    else if (chorusT) { const a = t - chorusT.t; bubble(chorusT.say, Math.min(a * 3.5, ((chorusT.long || 7) - a) * 4, 1)); }
+    else if (ny !== null) { const l = NY.left(), n = Math.ceil(l), e = n - l; l > 10 ? bubble([NY.clock(l), 'до Нового року'], Math.min(1, (t - nyAt) * 3.5), 118) : bubble([String(n), n > 5 ? 'до Нового року' : 'Загадуй бажання!'], 1, 150 + 40 * (1 - ease(clamp(e / .22, 0, 1)))); }
     else if (t - shoutAt < 8 && shouts.size) bubble(['Ялинко, засвітись!', 'пишіть «засвітись» у чат', `кричать ${shouts.size} з ${CROWD}`], Math.min((t - firstShout) * 3.5, (8 - t + shoutAt) * 4, 1));
     if (away > .6) tag('Я за кермом!', 262, 700, clamp((away - .6) * 3, 0, 1), '#ffc53a');
     // плашка-підказка
@@ -356,7 +362,7 @@ window.Tree = function (cv, opt = {}) {
       let b = bulbs.find(b => !b.on), full = !b; if (full) b = bulbs.reduce((a, c) => c.seen < a.seen ? c : a);
       b.id = id; b.nick = nick; b.col = bright(col, id); b.seen = ord++; b.on = quiet ? -9 : now || .001;
       if (!quiet) { floats.push({ s: nick, x: b.x, y: b.y, t: now, c: b.col }); burst(b.x, b.y, full ? 18 : 10, [b.col, '#fff'], 150); bell(1175, 0, .035); }
-      if (!wasFull && bulbs.every(b => b.on)) { wasFull = true; if (!quiet && !chorusT) party(['Гірлянда повна!', `горять усі ${bulbs.length} вогників`, 'Дякую, зграє!']); }
+      if (!wasFull && bulbs.every(b => b.on)) { wasFull = true; if (!quiet && !chorusT && !(NY && NY.busy())) party(['Гірлянда повна!', `горять усі ${bulbs.length} вогників`, 'Дякую, зграє!']); }
       changed(); return 'new';
     },
     // іскри біля вогника глядача (бітси)
@@ -370,10 +376,12 @@ window.Tree = function (cv, opt = {}) {
     // модератор знімає шарик глядача
     unface(who) { who = String(who || '').toLowerCase(); slots.forEach(s => { if (isFace(s.item, who)) { if (!asleep()) burst(s.x, s.y + 40, 20, ['#fff', '#d5e8f4'], 140); s.item = null; } }); queue = queue.filter(j => !isFace(j.it, who)); changed(); },
     shout(id) {
-      if (now - partyAt < 90) return; if (!shouts.size || now - shoutAt > 9) firstShout = now; shouts.set(id, now); shoutAt = now;
+      if (now - partyAt < 90 || (NY && NY.busy())) return; if (!shouts.size || now - shoutAt > 9) firstShout = now; shouts.set(id, now); shoutAt = now;
       if (!asleep()) { words.push({ x: rnd(520, 960), y: rnd(800, 930), t: now, s: pick(['засвітись!', 'Ялинко, засвітись!', 'ЗАСВІТИСЬ!']) }); bell(523 + 40 * shouts.size, 0, .05); }
       if (shouts.size >= CROWD) party(['Засвітилась!', 'зграя розбудила ялинку', 'Гав! Яка краса!']);
     },
+    // 00:00: спалах і привітання; nystart — початок останньої хвилини
+    nystart() { nyAt = now; bulbs.forEach(b => b.ny = 1); }, newyear(y) { if (job && !job.done) settle(job); job = null; party([`З Новим ${y}!`, 'щастя кожній лапці', 'Гав! Обіймаю зграю!']); chorusT.long = 11; blaze = 16; },
     party, clear() { slots.forEach(s => s.item = null); bulbs.forEach(b => { b.on = 0; b.id = b.nick = ''; b.seen = 0; }); topStar = null; queue = []; job = null; chorusT = null; roll = null; pile = 0; blaze = 0; wasFull = false; shouts.clear(); floats = []; changed(); },
     // знімок для відновлення після перезавантаження джерела; те, що ще в черзі, вважаємо вже повішеним
     save() {
