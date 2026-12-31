@@ -125,7 +125,7 @@
     switch (p.k) {
       case 'add': {
         if (!p.id || (S.cur && S.cur.r === p.r) || S.q.some(x => x.r === p.r)) return;
-        const t = { r: p.r, id: p.id, t: clean(p.t), a: clean(p.a), d: +p.d || 0, u: clean(p.u), w: p.w ? 1 : 0, alt: p.alt || [] };
+        const t = { r: p.r, id: p.id, t: clean(p.t), a: clean(p.a), d: +p.d || 0, u: clean(p.u), w: p.w ? 1 : 0, alt: p.alt || [] }; if (p.img) t.img = p.img;
         const at = t.w ? S.q.findIndex(x => !x.w) : -1;
         if (at < 0) S.q.push(t); else S.q.splice(at, 0, t);
         if (!S.cur) next();
@@ -163,7 +163,8 @@
     $('artist').textContent = c ? c.a : 'Напиши назву в чат';
     fit();
     [$('title'), $('artist')].forEach(el => { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); });
-    const pic = $('pic'); pic.classList.remove('ok'); pic.onload = () => pic.classList.add('ok'); pic.onerror = () => pic.classList.remove('ok');
+    const pic = $('pic'); pic.classList.remove('ok'); pic.onload = () => { if (pic.naturalWidth > 120) pic.classList.add('ok'); };   // 120 px — сіра заглушка YouTube
+     pic.onerror = () => pic.classList.remove('ok');
     if (c) pic.src = c.img || 'https://i.ytimg.com/vi/' + encodeURIComponent(c.id) + '/hqdefault.jpg'; else pic.removeAttribute('src');
   }
   function drawWho() {
@@ -243,7 +244,8 @@
   if (DEMO) {
     const D = [['Зимовий вечір удвох', 'Гурт «Сніговій»', 'Zgraya_Fan', 214], ['Снігопад', 'Тепла Кава', 'NightViewer', 183], ['Різдвяний дощ (акустична версія)', 'Три Лапи', 'CozyDog', 201, 1],
       ['Midnight Train to Somewhere Really Far Away', 'The Long Name Orchestra', 'AperolLover', 245], ['Пес і місяць', 'Апероль Бенд', 'StreamGuest', 176], ['Ліхтарі', 'Мій Двір', 'Laky', 222], ['Кава о п’ятій', 'Ранок', 'Panda', 190]];
-    let n = 0; const add = () => { const x = D[n % D.length]; take({ k: 'add', r: 'd' + n++, id: 'demo', t: x[0], a: x[1], u: x[2], d: x[3], w: x[4] }); };
+    const art = i => { const h = i * 67 % 360; return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="hsl(${h} 45% 24%)"/><circle cx="300" cy="130" r="46" fill="hsl(${h + 40} 80% 82%)"/><path d="M0 300 130 170 215 255 300 190 480 330V360H0z" fill="hsl(${h + 20} 40% 44%)"/><path d="M0 340 180 250 330 320 480 260V360H0z" fill="hsl(${h + 200} 40% 80%)"/></svg>`); };
+    let n = 0; const add = () => { const x = D[n % D.length]; take({ k: 'add', r: 'd' + n, id: 'demo', img: art(n++), t: x[0], a: x[1], u: x[2], d: x[3], w: x[4] }); };
     const many = +(q.get('demo') || 1); for (let i = 0; i < (many > 1 ? many : 4); i++) add(); if (S.cur) S.pos = 74;
     setInterval(() => { if (S.cur && !S.paused) { S.pos += .5; if (S.pos > S.cur.d) finished(); paint(); } }, 500);
     if (many === 1) setInterval(() => { if (S.q.length < 7) add(); }, 9000);
