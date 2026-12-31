@@ -27,7 +27,7 @@
   const nameOf = id => names[id] || ['…', ''];
 
   /* ---------- список ---------- */
-  const TIP = { play: 'Грати зараз', add: 'Додати в чергу', up: 'Вище', down: 'Нижче', del: 'Прибрати' };
+  const TIP = { play: 'Грати зараз', add: 'Поставити в чергу', up: 'Вище', down: 'Нижче', del: 'Прибрати' };
   function row(o) {
     const li = document.createElement('li'); if (o.cur) li.className = 'cur';
     const n = document.createElement('i'); n.textContent = o.n || ''; if (o.gold) { n.className = 'gold'; n.title = 'Замовлено редімкою'; }

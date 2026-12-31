@@ -175,7 +175,7 @@
       case 'now': { const i = S.q.findIndex(x => x.r === p.r); if (i < 0) return; const t = S.q.splice(i, 1)[0]; fadeThen(() => { setAside(); const pos = t.pos; delete t.pos; playNow(t, pos); }); break; }
       case 'move': { const i = S.q.findIndex(x => x.r === p.r), j = i + (p.v < 0 ? -1 : 1); if (i < 0 || j < 0 || j >= S.q.length) return; [S.q[i], S.q[j]] = [S.q[j], S.q[i]]; break; }
       case 'pick': if (!p.id) return; if (bg.includes(p.id)) fadeThen(() => pickBg(p.id)); else fadeThen(() => { setAside(); playNow(own(p)); }); break;
-      case 'queue': if (!p.id || S.q.some(x => x.id === p.id)) return; S.q.push(own(p)); if (!S.cur) next(); else if (S.cur.bg) { bgPos = S.pos; fadeThen(next); } break;
+      case 'queue': if (!p.id || S.q.some(x => x.id === p.id)) return; S.q.push(own(p)); if (!S.cur) next(); break;   // фон догравається, трек — після нього
       case 'shuffle': S.shuffle = !!p.v; if (bgList.length) { mix(); dock.list(); } break;
       case 'duck': S.duck = !!p.v; setVol(); break;
       case 'hide': S.hidden = !!p.v; break;
@@ -254,7 +254,7 @@
     const say = o => { try { if (ch) ch.postMessage({ from: 'player', ...o }); } catch (e) {} };
     const slim = x => x && { r: x.r, id: x.id, t: x.t, a: x.a, u: x.u, w: x.w, d: x.d, bg: x.bg };
     function push() {
-      say({ s: { cur: slim(S.cur), pos: S.pos, dur: dur || S.cur && S.cur.d || 0, on: started && !S.paused, paused: S.paused, ad, vol: S.vol, duck: S.duck, hidden: S.hidden, shuffle: S.shuffle, open: S.open,
+      say({ s: { cur: slim(S.cur), pos: S.pos, dur: S.cur ? dur || S.cur.d || 0 : 0, on: started && !S.paused, paused: S.paused, ad, vol: S.vol, duck: S.duck, hidden: S.hidden, shuffle: S.shuffle, open: S.open,
         q: S.q.map(slim), hist: S.hist, max: MAX, next: bg.length ? bg[(bgAt + (S.cur && S.cur.bg ? 1 : 0)) % bg.length] : '', link: link.state(), msg: drawWho.msg || '' } });
     }
     const list = () => say({ list: bgList, bad: listBad });
