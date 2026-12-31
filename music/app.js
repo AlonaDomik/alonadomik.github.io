@@ -177,7 +177,7 @@
   function drawTrack() {
     const c = S.cur, key = c ? c.id + c.t : '-';
     if (key === shown) return; shown = key;
-    $('title').textContent = c ? c.t || '…' : 'Яку пісню вмикаємо?';
+    $('title').textContent = c ? c.t || 'Музика зграї' : 'Яку пісню вмикаємо?';
     $('artist').textContent = c ? c.a : 'Напиши назву в чат';
     fit();
     [$('title'), $('artist')].forEach(el => { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); });
@@ -189,7 +189,7 @@
     const w = $('who'), c = S.cur; root.classList.toggle('warn', !!drawWho.msg);
     if (drawWho.msg) { w.textContent = drawWho.msg; return; }
     if (c && c.u) { const b = document.createElement('b'); b.textContent = c.u; w.replaceChildren('Трек від ', b); }
-    else w.textContent = c ? 'Музика зграї' : '';
+    else w.textContent = c ? 'Фонова музика' : '';
   }
   function notice(m, ms) { clearTimeout(noticeT); drawWho.msg = m; drawWho(); if (m) noticeT = setTimeout(() => notice(''), ms || 7000); }
   function drawQueue() {
