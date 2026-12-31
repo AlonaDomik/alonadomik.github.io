@@ -1,5 +1,5 @@
 /* Події від Streamer.bot: CustomEvent 'alona-vaza', detail {nick, num}. Текст побажання береться з pobazhannia.json за номером.
-   Параметри адреси: ?sound=0 — без звуку, ?w=78 — ширина сцени у відсотках кадру, ?test=37 — показати папірець одразу */
+   Параметри адреси: ?sound=0 — без звуку, ?w=78 — ширина сцени у відсотках кадру, ?test=37 — показати побажання одразу */
 (() => {
   const q = new URLSearchParams(location.search), cv = document.getElementById('c'), HOT = 81;
   const V = window.Vaza(cv, { sound: q.get('sound') === '0' ? null : window.Sound(true) });

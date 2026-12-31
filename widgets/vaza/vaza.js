@@ -1,11 +1,11 @@
-/* Побажання з вази: Апероль дістає з вази папірець і розгортає його на екрані.
+/* Побажання з вази: Апероль дістає з вази побажання й розгортає його на екрані.
    Vaza(canvas, {img, sound}) → show({nick, num, text, hot}), draw(t) */
 window.Vaza = function (cv, opt = {}) {
   const W = 1500, H = 640, K = .66, OX = 22, OY = 616 - 861 * K, TAU = Math.PI * 2, ctx = cv.getContext('2d'), F = 'Nunito, "Segoe UI", sans-serif', FU = 'Montserrat, "Segoe UI", sans-serif';
   const L = { tail: [26, 531], body: [180, 360], ruff: [415, 388], head: [80, 83], eyes: [319, 280], pawL: [333, 510], gift: [343, 561] };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t), P = (e, a, b) => clamp((e - a) / (b - a), 0, 1), back = t => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2, mix = (a, b, k) => a + (b - a) * k;
   const T = { in: .6, dip: 1.0, out: 2.2, lift: 2.75, open: 3.55 }, img = {}, snd = opt.sound;
-  // папірець: лівий край у лапці
+  // сувій: лівий край у лапці
   const PX = 512, PY = 164, PW = 940, PH = 292;
   let queue = [], cur = null, last = 0, S = 1;
 
@@ -68,7 +68,7 @@ window.Vaza = function (cv, opt = {}) {
     const curl = x => { const r = 15, q = ctx.createLinearGradient(x - r, 0, x + r, 0); q.addColorStop(0, hot ? '#e9a9a6' : '#d9c8a4'); q.addColorStop(.4, '#fffefa'); q.addColorStop(1, hot ? '#e09a98' : '#cbb88f'); ctx.fillStyle = q; ctx.strokeStyle = hot ? 'rgba(150,40,50,.6)' : 'rgba(120,96,60,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - r, -9, r * 2, PH + 18, 9); ctx.fill(); ctx.stroke(); }; curl(w); curl(0); ctx.restore();
   }
   function plate(j, a, t) {
-    if (a <= 0) return; const lab = j.hot ? 'Папірець із перчиком для' : 'Папірець для'; let s = 42; ctx.save(); ctx.globalAlpha = clamp(a * 1.5, 0, 1); ctx.font = `800 26px ${FU}`; const w1 = ctx.measureText(lab).width; ctx.font = `900 ${s}px ${FU}`; while (s > 26 && ctx.measureText(j.nick).width > 470) ctx.font = `900 ${--s}px ${FU}`; const w2 = ctx.measureText(j.nick).width, w = w1 + w2 + 78, x = PX + 40, y = PY - 40, k = .8 + .2 * back(clamp(a, 0, 1));
+    if (a <= 0) return; const lab = j.hot ? 'Побажання з перчиком для' : 'Побажання для'; let s = 42; ctx.save(); ctx.globalAlpha = clamp(a * 1.5, 0, 1); ctx.font = `800 26px ${FU}`; const w1 = ctx.measureText(lab).width; ctx.font = `900 ${s}px ${FU}`; while (s > 26 && ctx.measureText(j.nick).width > 470) ctx.font = `900 ${--s}px ${FU}`; const w2 = ctx.measureText(j.nick).width, w = w1 + w2 + 78, x = PX + 40, y = PY - 40, k = .8 + .2 * back(clamp(a, 0, 1));
     ctx.translate(x + w / 2, y); ctx.scale(k, k); ctx.translate(-w / 2, 0); const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#ff7e29'); g.addColorStop(.55, j.hot ? '#ff2d55' : '#ff3df0'); g.addColorStop(1, j.hot ? '#ffb21f' : '#66e4ff');
     ctx.fillStyle = 'rgba(32,10,54,.95)'; ctx.strokeStyle = g; ctx.lineWidth = 5; ctx.beginPath(); ctx.roundRect(0, -36, w, 72, 36); ctx.fill(); ctx.stroke(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#e6cfff'; ctx.font = `800 26px ${FU}`; ctx.fillText(lab, 30, 2); ctx.fillStyle = '#ffc53a'; ctx.font = `900 ${s}px ${FU}`; ctx.fillText(j.nick, 30 + w1 + 16, 2); ctx.restore();
   }
@@ -86,7 +86,7 @@ window.Vaza = function (cv, opt = {}) {
     if (e > T.out - .2 && open <= .02) { ctx.save(); ctx.translate(222, 6); ctx.scale(1 / len, 1); ctx.rotate(-arm + mix(-.9, 1.57, up)); roll(0, 0, 0, 104, 17, j.hot ? '#e8202f' : '#8a4bff', 1.45); ctx.restore(); }
     if (open <= .02) ctx.drawImage(img.arm, -49, -80.5); ctx.restore(); vaseFront(); ctx.restore();
     paper(j, e, open, t);
-    // лапка тримає край папірця, тому малюється поверх нього
+    // лапка тримає край сувою, тому малюється поверх нього
     ctx.save(); ctx.translate(OX, OY); ctx.scale(K, K); if (open > .02) { ctx.save(); ctx.translate(483, 494); ctx.rotate(arm); ctx.scale(len, 1); ctx.drawImage(img.arm, -49, -80.5); ctx.restore(); } part('ruff'); part('pawL');
     const read = P(e, T.open, T.open + .3) * (1 - P(x, -.2, 0)); ctx.save(); ctx.translate(340, 520); ctx.rotate(.05 * down * (1 - up) + .02 * Math.sin(t * 1.6) + (open > .5 ? .02 * Math.sin(t * 6) * read : 0)); ctx.translate(-340, -520); part('head'); if ((j.hot && read > .3) || (t % 3.7 < .16)) part('eyes'); ctx.restore(); ctx.restore();
     plate(j, P(e, .25, .75) * (1 - P(x, 0, .35)), t);
@@ -95,12 +95,12 @@ window.Vaza = function (cv, opt = {}) {
     ctx.restore(); return true;
   }
   function draw(t) {
-    // поки сцена схована, час для папірця стоїть: після повернення він дограє з того ж місця
+    // поки сцена схована, час для побажання стоїть: після повернення він дограє з того ж місця
     if (cur && t - last > 1.2) cur.t += t - last; last = t; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); if (!cur && queue.length) { cur = queue.shift(); cur.t = t; plan(cur); if (opt.onStart) opt.onStart(cur); }
     if (!cur) return false; const e = t - cur.t, step = e > T.open - .5 ? 3 : e > T.lift - .5 ? 2 : e > T.dip ? 1 : 0;
     if (snd && step > (cur.step || 0)) { cur.step = step; if (step === 1) { snd.rustle(.8); setTimeout(() => snd.rustle(.6), 420); setTimeout(() => snd.rustle(.7), 860); } else if (step === 2) snd.rustle(1); else (cur.hot ? [523, 659, 784, 698, 880] : [659, 784, 988, 1319]).forEach((f, i) => snd.bell(f, i * .11, .07)); }
     ctx.setTransform(S, 0, 0, S, 0, 0); if (!scene(cur, t)) { cur = null; return queue.length > 0; } return true;
   }
   return { W, H, size, draw, show(o) { queue.push({ nick: String(o.nick || '').slice(0, 25), num: +o.num, text: o.text, hot: !!o.hot }); }, stop() { queue = []; cur = null; }, wait: () => queue.length, busy: () => !!cur,
-    ready: Promise.all(['tail', 'body', 'ruff', 'head', 'arm', 'pawL', 'eyes', 'gift'].map(load).concat(document.fonts ? [Promise.race([Promise.all([`800 40px Nunito`, `900 40px Nunito`, `800 26px Montserrat`, `900 40px Montserrat`].map(f => document.fonts.load(f, 'Папірець a1'))), new Promise(r => setTimeout(r, 4000))])] : [])) };
+    ready: Promise.all(['tail', 'body', 'ruff', 'head', 'arm', 'pawL', 'eyes', 'gift'].map(load).concat(document.fonts ? [Promise.race([Promise.all([`800 40px Nunito`, `900 40px Nunito`, `800 26px Montserrat`, `900 40px Montserrat`].map(f => document.fonts.load(f, 'Побажання a1'))), new Promise(r => setTimeout(r, 4000))])] : [])) };
 };

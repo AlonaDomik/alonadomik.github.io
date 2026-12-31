@@ -1,20 +1,20 @@
-// Побажання з вази: глядач купує нагороду, стрімерка дістає паперовий папірець і пише його номер, на екрані розгортається побажання.
+// Побажання з вази: глядач купує нагороду, стрімерка дістає його з вази й пише номер, на екрані розгортається той самий текст.
 //
 // Куди вставляти: Streamer.bot → Actions → екшен «Побажання з вази» → Execute C# Code → Find Refs → Save and Compile.
 //
 // Тригери цього екшена:
 //   Twitch → Channel Reward → Reward Redemption → «Побажання з вази 🎁»
-//   Core → Commands → Command Triggered → !папірець
+//   Core → Commands → Command Triggered → !побажання
 //
 // Команда для модераторів:
-//   !папірець 37           — побажання № 37 тому, хто перший у черзі (якщо черги нема — для всієї зграї)
-//   !папірець              — випадкове побажання, коли нема як тягнути самій (без повторів)
-//   !папірець 37 Нік       — побажання № 37 для цього глядача, навіть без нагороди
-//   !папірець черга        — хто чекає
-//   !папірець повернути    — повернути бали всім, хто чекає
-//   !папірець джерело      — додати віджет у ту сцену OBS, яка зараз на екрані
+//   !побажання 37          — побажання № 37 тому, хто перший у черзі (якщо черги нема — для всієї зграї)
+//   !побажання             — випадкове побажання, коли нема як тягнути самій (без повторів)
+//   !побажання 37 Нік      — побажання № 37 для цього глядача, навіть без нагороди
+//   !побажання черга       — хто чекає
+//   !побажання повернути   — повернути бали всім, хто чекає
+//   !побажання джерело     — додати віджет у ту сцену OBS, яка зараз на екрані
 //
-// Тексти: https://alonadomik.github.io/widgets/vaza/pobazhannia.json, номер = номер на паперовому папірці, 81–100 з перчиком.
+// Тексти: https://alonadomik.github.io/widgets/vaza/pobazhannia.json, номер = номер на папері, 81–100 з перчиком.
 
 using System;
 using System.Collections.Generic;
@@ -31,7 +31,7 @@ public class CPHInline
     private const string SourceName = "Ваза побажань";
     private const string QueueVar = "vaza_queue";
     private const string UsedVar = "vaza_used";
-    // Стільки мілісекунд папірець розгортається на екрані; бот пише текст у чат уже після цього.
+    // Стільки мілісекунд побажання розгортається на екрані; бот пише текст у чат уже після цього.
     private const int Reveal = 4300;
 
     private static readonly object Gate = new object();
@@ -68,8 +68,8 @@ public class CPHInline
             place = queue.Count;
         }
         Say(place == 1
-            ? "@" + nick + ", мама вже тягне для вас папірець 🎁"
-            : "@" + nick + ", чую шурхіт у вазі! Ваш папірець буде " + place + "-м за чергою 🎁");
+            ? "@" + nick + ", мама вже тягне для вас побажання 🎁"
+            : "@" + nick + ", чую шурхіт у вазі! Ваше побажання буде " + place + "-м за чергою 🎁");
         return true;
     }
 
@@ -90,7 +90,7 @@ public class CPHInline
         {
             if (!int.TryParse(what.TrimStart('№', '#'), out num) || num < 1 || num > 100)
             {
-                Say("Номер папірця — від 1 до 100, наприклад !папірець 37. Ще є: !папірець (випадковий) · 37 Нік · черга · повернути · джерело");
+                Say("Номер побажання — від 1 до 100, наприклад !побажання 37. Ще є: !побажання (випадкове) · 37 Нік · черга · повернути · джерело");
                 return;
             }
             if (w.Length > s + 1) target = string.Join(" ", w, s + 1, w.Length - s - 1).TrimStart('@').Trim();
@@ -121,7 +121,7 @@ public class CPHInline
         string text = Wish(num);
         if (text.Length > 0) data["text"] = text;
         if (Show(data)) CPH.Wait(Reveal);
-        if (text.Length > 0) Say((num > 80 ? "🌶 " : "🎁 ") + (nick.Length > 0 ? "@" + nick + ", ваш папірець № " : "Папірець для зграї, № ") + num + ": " + text);
+        if (text.Length > 0) Say((num > 80 ? "🌶 " : "🎁 ") + (nick.Length > 0 ? "@" + nick + ", ваше побажання № " : "Побажання для зграї, № ") + num + ": " + text);
     }
 
     // Запам'ятовує витягнутий номер. Нуль означає «вибери сам»: береться той, якого ще не було.
@@ -152,7 +152,7 @@ public class CPHInline
         lock (Gate) foreach (JToken t in Load(QueueVar)) names.Add((string)t["nick"]);
         int more = names.Count - 10;
         if (more > 0) names = names.GetRange(0, 10);
-        Say(names.Count == 0 ? "Черги до вази немає" : "Чекають на папірець: " + string.Join(", ", names) + (more > 0 ? " і ще " + more : ""));
+        Say(names.Count == 0 ? "Черги до вази немає" : "Чекають на побажання: " + string.Join(", ", names) + (more > 0 ? " і ще " + more : ""));
     }
 
     private void Refund()
@@ -209,7 +209,7 @@ public class CPHInline
         }
         catch (Exception ex)
         {
-            CPH.LogWarn("[Ваза] Не вдалося передати папірець в OBS: " + ex.Message);
+            CPH.LogWarn("[Ваза] Не вдалося передати побажання в OBS: " + ex.Message);
             return false;
         }
     }
