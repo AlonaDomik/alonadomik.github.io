@@ -100,8 +100,8 @@ window.NewYear = function (opt) {
     counting: () => { const l = left(); return l > 0 && l <= span(); }, partying: () => party() < SHOW,
     // на цей час нові завірюхи (busy) і хмаринки біля ялинки (soon) чекають
     busy: () => { const l = left(); return (l > 0 && l < span() + 2) || party() < SHOW; }, soon: () => { const l = left(); return (l > 0 && l < 17) || party() < 8; },
-    // репетиція: !ялинка відлік або ?ny=20
-    trial(sec) { aim(); const l = left(); if (!trial && l > -SHOW && l < 90) return false; sec = clamp(+sec || 20, 3, 60); trial = { at: Date.now() + sec * 1000, span: sec }; aim(); return true; },
+    // репетиція або повтор: !ялинка відлік або ?ny=20; у січні й лютому вітає з роком, що вже настав
+    trial(sec) { aim(); const l = left(); if (!trial && l > -SHOW && l < 90) return false; sec = clamp(+sec || 20, 3, 60); trial = { at: Date.now() + sec * 1000, span: sec }; const d = new Date(); year = d.getFullYear() + (d.getMonth() < 2 ? 0 : 1); aim(); return true; },
     info: () => ({ left: Math.round(left() * 10) / 10, trial: !!trial, year, shells: shells.length, party: party() < SHOW })
   };
   aim(); const q = parseFloat(new URLSearchParams(location.search).get('ny')); if (q > 0) api.trial(q);
