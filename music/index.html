@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Музика зграї</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Макет намальований під 1920 x 615. 1rem = 10 px при ширині джерела 1920 і масштабується разом із джерелом. */
+:root{--cyan:#63e6ff;--violet:#b975ff;--pink:#f472d0;--gold:#ffd27a;--ink:#fff;--soft:#c9cdf0}
+html{font-size:calc(100vw/192)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:transparent;overflow:hidden}
+body{font-family:Montserrat,'Segoe UI',sans-serif;color:var(--ink);user-select:none;-webkit-font-smoothing:antialiased}
+#root{position:relative;width:192rem;height:61.5rem;transition:opacity .8s,transform .8s cubic-bezier(.2,.8,.2,1)}
+#root.away{opacity:0;transform:translateY(3rem)}
+#root>*{position:absolute}
+
+/* Плеєр YouTube стоїть за непрозорою панеллю: звук чути, відео не видно. */
+#tube{left:60rem;top:20rem;width:48rem;height:27rem;overflow:hidden}
+#tube iframe{width:100%;height:100%;border:0;pointer-events:none}
+#bg{left:0;top:0;width:192rem;height:61.5rem;pointer-events:none}
+
+/* Вогники гірлянди поверх намальованих */
+.bulb{width:9rem;height:9rem;margin:-4.5rem 0 0 -4.5rem;border-radius:50%;pointer-events:none;mix-blend-mode:screen;opacity:.12;
+  background:radial-gradient(circle,rgba(255,226,140,.95) 0,rgba(255,180,60,.5) 28%,rgba(255,150,30,0) 68%)}
+.on .bulb{animation:bulb 2.4s ease-in-out infinite}
+@keyframes bulb{0%,100%{opacity:.1}45%{opacity:.8}60%{opacity:.65}}
+
+/* Нотки від навушників */
+.note{left:47rem;top:14rem;width:3.4rem;height:3.4rem;opacity:0;pointer-events:none}
+.note path,.note ellipse{fill:currentColor}
+.on .note{animation:note 5.4s linear infinite}
+@keyframes note{0%{opacity:0;transform:translate(0,3rem) scale(.6) rotate(-8deg)}14%{opacity:.95}
+  50%{transform:translate(4.5rem,-4rem) scale(1) rotate(9deg)}78%{opacity:.75}100%{opacity:0;transform:translate(2.5rem,-11rem) scale(1.05) rotate(-6deg)}}
+
+/* ---------- що грає ---------- */
+#cover{left:51.6rem;top:17rem;width:20rem;height:20rem}
+#disc{position:absolute;left:5.2rem;top:.7rem;width:18.6rem;height:18.6rem;border-radius:50%;
+  background:repeating-radial-gradient(circle,rgba(255,255,255,.05) 0 .12rem,transparent .12rem .5rem),radial-gradient(circle,#15172a 0 6%,var(--violet) 6.5% 24%,#0b0d18 25% 100%);
+  box-shadow:0 0 0 .12rem rgba(185,117,255,.45),0 .6rem 1.8rem rgba(0,0,0,.5);animation:spin 6s linear infinite paused}
+#disc::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 50deg,rgba(255,255,255,.2) 72deg,transparent 95deg 230deg,rgba(99,230,255,.18) 252deg,transparent 275deg)}
+.on #disc{animation-play-state:running}
+@keyframes spin{to{transform:rotate(1turn)}}
+#sleeve{position:absolute;inset:0;border-radius:2.2rem;padding:.35rem;background:linear-gradient(135deg,var(--cyan),var(--violet) 55%,var(--pink));box-shadow:0 0 2.4rem rgba(185,117,255,.45)}
+#art{position:relative;width:100%;height:100%;border-radius:1.9rem;overflow:hidden;background:#1d1c40;display:grid;place-items:center}
+#art svg{width:56%}
+#art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.35);opacity:0;transition:opacity .5s}
+#art img.ok{opacity:1}
+#hold{position:absolute;inset:0;display:grid;place-items:center;background:rgba(12,12,32,.62);opacity:0;transition:opacity .3s}
+#hold svg{width:7.2rem}
+.paused #hold{opacity:1}
+
+#meta{left:77.6rem;top:16.2rem;width:42.6rem;height:21.6rem;display:flex;flex-direction:column;justify-content:center;gap:.9rem}
+#title{font-weight:800;font-size:4.2rem;line-height:1.14;letter-spacing:-.01em;max-height:3.42em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere;text-wrap:balance}
+#artist{font-weight:600;font-size:2.9rem;line-height:1.25;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swap{animation:swap .55s cubic-bezier(.2,.8,.2,1)}
+@keyframes swap{from{opacity:0;transform:translateX(2.4rem)}}
+
+#bar{left:52rem;top:40.4rem;width:70rem;height:3.4rem;display:flex;align-items:center;gap:2.2rem}
+#track{position:relative;flex:1;height:1.1rem;border-radius:1rem;background:rgba(255,255,255,.17)}
+#fill{position:absolute;left:0;top:0;height:100%;width:100%;border-radius:1rem;background:linear-gradient(90deg,var(--cyan),var(--violet) 55%,var(--pink));clip-path:inset(0 calc(100% - var(--p,0%)) 0 0 round 1rem)}
+#paw{position:absolute;top:50%;left:var(--p,0%);width:4rem;height:4rem;margin:-2rem 0 0 -2rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f6c9ff 65%,#d68fff);box-shadow:0 0 1.6rem rgba(244,114,208,.85);display:grid;place-items:center}
+#paw svg{width:68%;fill:#5f2c82}
+.on #paw{animation:paw 1.2s ease-in-out infinite}
+@keyframes paw{50%{transform:scale(1.1) rotate(-7deg)}}
+#time{font-weight:700;font-size:2.5rem;font-variant-numeric:tabular-nums;color:var(--soft);white-space:nowrap}
+.idle #bar{opacity:.35}
+
+#from{left:61.4rem;top:46.2rem;width:51rem;height:5.2rem;display:flex;align-items:center;gap:1.8rem;font-size:2.7rem;font-weight:600;color:var(--soft)}
+#who{min-width:0;font-size:2.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#who b{font-weight:800;color:#ff9be0}
+#eq{flex:none;display:flex;align-items:flex-end;gap:.5rem;height:3.6rem}
+#eq i{width:.8rem;height:100%;border-radius:.4rem;transform-origin:bottom;transform:scaleY(.14);background:linear-gradient(var(--cyan),var(--violet) 60%,var(--pink))}
+.on #eq i{animation:eq var(--t) ease-in-out var(--w) infinite alternate}
+@keyframes eq{from{transform:scaleY(.16)}to{transform:scaleY(var(--h))}}
+.warn #who{color:var(--gold)}.warn #eq{display:none}
+.idle #eq{display:none}
+
+/* ---------- черга ---------- */
+#queue{left:134.6rem;top:14.8rem;width:53.8rem;height:38.6rem;display:flex;flex-direction:column}
+#head{display:flex;align-items:center;justify-content:space-between;padding:0 .8rem 1rem;border-bottom:.15rem solid rgba(185,117,255,.35)}
+#head h2{font-weight:800;font-size:3.1rem;line-height:1.2}
+#count{font-weight:700;font-size:2.4rem;font-variant-numeric:tabular-nums;color:var(--soft)}
+#list{position:relative;flex:1;margin-top:.9rem}
+.row{position:absolute;left:0;right:0;top:0;height:5rem;display:flex;align-items:center;gap:1.4rem;padding:0 .8rem;transform:translateY(calc(var(--i)*5.2rem));transition:transform .6s cubic-bezier(.3,.9,.3,1),opacity .4s}
+.row.in{opacity:0;transform:translate(6rem,calc(var(--i)*5.2rem))}
+.row.out{opacity:0;transform:translate(-6rem,calc(var(--i)*5.2rem))}
+.row u{flex:none;width:3.7rem;height:3.7rem;border-radius:1rem;display:grid;place-items:center;text-decoration:none;font-weight:800;font-size:2.2rem;font-variant-numeric:tabular-nums;background:rgba(185,117,255,.26);color:#ead9ff}
+.row.gold u{background:var(--gold);color:#4a2a08}
+.row p{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:2.6rem;font-weight:500;color:var(--soft)}
+.row p b{font-weight:700;color:#fff}
+.row.new::before{content:'';position:absolute;inset:0;border-radius:1.4rem;background:linear-gradient(90deg,rgba(185,117,255,.55),rgba(99,230,255,.2));opacity:0;animation:fresh 4s ease-out}
+.row>*{position:relative}
+@keyframes fresh{0%,30%{opacity:1}}
+#more{height:3.4rem;padding-left:.8rem;font-size:2.2rem;font-weight:600;color:var(--soft)}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;text-align:center;transition:opacity .4s}
+#empty strong{font-weight:800;font-size:3.2rem}
+#empty span{font-weight:500;font-size:2.5rem;line-height:1.35;color:var(--soft)}
+#how{padding:1rem .8rem 0;border-top:.15rem solid rgba(185,117,255,.35);font-size:2.4rem;font-weight:600;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#how b{font-weight:800;color:var(--cyan)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="root" class="idle">
+  <div id="tube"><div id="yt"></div></div>
+  <img id="bg" src="overlay-bg.webp" alt="">
+
+  <div id="cover">
+    <div id="disc"></div>
+    <div id="sleeve"><div id="art">
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#63e6ff"/><stop offset=".55" stop-color="#b975ff"/><stop offset="1" stop-color="#f472d0"/></linearGradient></defs><g fill="url(#g)"><path d="M21 14.5 53 7v9.5L27 22.7V49h-6z"/><path d="M47 14h6v29h-6z"/><ellipse cx="18.5" cy="49.5" rx="8.6" ry="7"/><ellipse cx="44.5" cy="43.5" rx="8.6" ry="7"/></g></svg>
+      <img id="pic" alt="">
+      <div id="hold"><svg viewBox="0 0 24 24" fill="#fff"><rect x="5.5" y="4" width="4.6" height="16" rx="1.4"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.4"/></svg></div>
+    </div></div>
+  </div>
+
+  <div id="meta"><div id="title"></div><div id="artist"></div></div>
+  <div id="bar"><div id="track"><div id="fill"></div><div id="paw"><svg viewBox="0 0 24 24"><circle cx="5.6" cy="10.4" r="2.1"/><circle cx="9.6" cy="6.6" r="2.3"/><circle cx="14.4" cy="6.6" r="2.3"/><circle cx="18.4" cy="10.4" r="2.1"/><path d="M12 11c-3 0-5.4 2.5-5.4 5.1 0 1.8 1.4 3 3.1 3 1 0 1.6-.4 2.3-.4s1.3.4 2.3.4c1.7 0 3.1-1.2 3.1-3C17.4 13.5 15 11 12 11z"/></svg></div></div><div id="time">0:00 / 0:00</div></div>
+  <div id="from"><div id="eq"></div><div id="who"></div></div>
+
+  <div id="queue">
+    <div id="head"><h2>Далі в черзі</h2><span id="count"></span></div>
+    <div id="list"><div id="empty"><strong>Черга вільна</strong><span>Твій трек буде наступним</span></div></div>
+    <div id="more" hidden></div>
+    <div id="how"></div>
+  </div>
+</div>
+<script src="app.js?v=1"></script>
+</body>
+</html>
