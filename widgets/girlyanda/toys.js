@@ -97,5 +97,6 @@ window.Toys = function (FONT) {
 
 
   const GLOW = { glass: '#ff9a3a', star: '#ffc53a', crystal: o => GEMGLOW[o.c || 0] };
+  make.face = window.AvatarBall(FONT); SIZE.face = 1.02;      // шарик з аватаркою, ../yalynka/avatar.js
   return { make, SIZE, GEMGLOW, GLOW };
 };

@@ -150,7 +150,8 @@ window.Tree = function (cv, opt = {}) {
     }
     g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.ellipse(-14, -20, 9, 4, -.7, 0, TAU); g.fill();
   }
-  const SIZE = { ball: .92, glass: .84, orange: .74, cookie: .82, gift: .84, crystal: .86, star: 1 };
+  make.face = window.AvatarBall(FONT);      // шарик з аватаркою, avatar.js
+  const SIZE = { face: .92, ball: .92, glass: .84, orange: .74, cookie: .82, gift: .84, crystal: .86, star: 1 };
 
   // ---------- світіння ----------
   const glows = {};
@@ -320,14 +321,16 @@ window.Tree = function (cv, opt = {}) {
 
   // ---------- дії ----------
   // Кого можна зняти, коли місць немає: спершу апельсинки, далі пряники, сабки, бітси, і лише потім донати.
-  const RANK = { orange: 0, cookie: 1, gift: 2, crystal: 2.5, ball: 3, glass: 4 };
+  const RANK = { orange: 0, cookie: 1, face: 1.5, gift: 2, crystal: 2.5, ball: 3, glass: 4 };
   const asleep = () => performance.now() / 1000 - now > 1.5;      // джерело зараз не малюється (сховане в OBS)
+  const isFace = (it, who) => it && it.type === 'face' && [it.id, String(it.nick).toLowerCase()].includes(who);
   function freeSlot(it) {
+    if (it.type === 'face') { const own = slots.find(s => isFace(s.item, it.id)); if (own) return own; }      // у глядача один шарик, повторний висить там само
     const taken = queue.concat(job && !job.done ? [job] : []).map(j => j.to), f = slots.filter(s => !s.item && !taken.includes(s));
-    const big = it.type === 'ball' || it.type === 'glass' || (it.type === 'crystal' && it.k > 1.1) ? 1 : 0, c = f.filter(s => s.big === big);
+    const big = it.type === 'ball' || it.type === 'face' || it.type === 'glass' || (it.type === 'crystal' && it.k > 1.1) ? 1 : 0, c = f.filter(s => s.big === big);
     if (c.length || f.length) return pick(c.length ? c : f);
     const old = slots.filter(s => s.item && !taken.includes(s)).sort((a, b) => RANK[a.item.type] - RANK[b.item.type] || a.item.ord - b.item.ord)[0], d = old ? RANK[old.item.type] - RANK[it.type] : 1;
-    return d < 0 ? old : bump(it) || (d === 0 ? old : null);
+    return d < 0 ? old : bump(it) || (d === 0 || it.type === 'face' ? old : null);
   }
   // усі місця зайняті ще й чергою: важливіша прикраса забирає місце в найменш важливої з черги
   function bump(it) {
@@ -360,9 +363,12 @@ window.Tree = function (cv, opt = {}) {
     spark(id) { const b = bulbs.find(b => b.on && b.id === id); if (b && !asleep()) { b.pulse = now + 2; burst(b.x, b.y, 26, ['#ecd9ff', '#a866ff', '#5ff0e4', '#fff'], 230); bell(1568, 0, .04); } },
     // it: {type: ball | glass | crystal | orange | cookie | gift | star, nick, n, c, k}; say: три рядки для хмаринки Апероль
     hang(it, say) {
+      if (it.type === 'face' && !it.col) { const b = bulbs.find(b => b.on && b.id === it.id); if (b) it.col = b.col; }      // обідок шарика кольору вогника глядача
       const to = it.type === 'star' ? null : freeSlot(it); if (it.type !== 'star' && !to) return false;
       it.ord = ord++; const j = { it, say, to }, at = vip(j) ? queue.findIndex(x => !vip(x)) : -1; at < 0 ? queue.push(j) : queue.splice(at, 0, j); if (asleep()) while (queue.length > 4) settle(queue.shift()); changed(); return true;
     },
+    // модератор знімає шарик глядача
+    unface(who) { who = String(who || '').toLowerCase(); slots.forEach(s => { if (isFace(s.item, who)) { if (!asleep()) burst(s.x, s.y + 40, 20, ['#fff', '#d5e8f4'], 140); s.item = null; } }); queue = queue.filter(j => !isFace(j.it, who)); changed(); },
     shout(id) {
       if (now - partyAt < 90) return; if (!shouts.size || now - shoutAt > 9) firstShout = now; shouts.set(id, now); shoutAt = now;
       if (!asleep()) { words.push({ x: rnd(520, 960), y: rnd(800, 930), t: now, s: pick(['засвітись!', 'Ялинко, засвітись!', 'ЗАСВІТИСЬ!']) }); bell(523 + 40 * shouts.size, 0, .05); }
@@ -371,7 +377,7 @@ window.Tree = function (cv, opt = {}) {
     party, clear() { slots.forEach(s => s.item = null); bulbs.forEach(b => { b.on = 0; b.id = b.nick = ''; b.seen = 0; }); topStar = null; queue = []; job = null; chorusT = null; roll = null; pile = 0; blaze = 0; wasFull = false; shouts.clear(); floats = []; changed(); },
     // знімок для відновлення після перезавантаження джерела; те, що ще в черзі, вважаємо вже повішеним
     save() {
-      const items = new Map(slots.map((s, i) => [i, s.item]).filter(e => e[1])), clean = ({ type, nick, n, c, k, ord }) => ({ type, nick, n, c, k, ord }); let star = topStar, p = pile;
+      const items = new Map(slots.map((s, i) => [i, s.item]).filter(e => e[1])), clean = ({ type, nick, n, c, k, ord, id, a, col }) => ({ type, nick, n, c, k, ord, id, a, col }); let star = topStar, p = pile;
       queue.concat(job && !job.done ? [job] : []).forEach(j => { if (j.it.type === 'star') star = j.it; else { items.set(slots.indexOf(j.to), j.it); if (j.it.type === 'gift' && j.it.n >= 5) p = Math.min(4, p + 1); } });
       return { ord, pile: p, wasFull, star: star && clean(star), items: [...items].map(([i, it]) => [i, clean(it)]), bulbs: bulbs.map((b, i) => b.on ? [i, b.id, b.nick, b.col, b.seen] : 0).filter(Boolean) };
     },

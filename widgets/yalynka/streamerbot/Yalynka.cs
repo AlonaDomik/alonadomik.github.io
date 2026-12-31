@@ -12,6 +12,7 @@
 //   Twitch → Subscriptions → Gift Bomb
 //   Twitch → Channel → Follow              (для гірлянди)
 //   Twitch → Raid → Raid                   (для гірлянди)
+//   Twitch → Channel Reward → Reward Redemption → обрати нагороду «Повісити шарик»
 //   OBS Studio → Streaming Started
 //   OBS Studio → Streaming Stopped
 //   Core → Commands → Command Triggered → !ялинка
@@ -25,6 +26,8 @@
 //   !ялинка стрік 25 Нік     — пряник за стрік
 //   !ялинка апельсин Нік     — апельсинова скибочка
 //   !ялинка вогник Нік       — запалити вогник
+//   !ялинка шарик Нік        — шарик з аватаркою глядача (без ніка — з твоєю)
+//   !ялинка зняти Нік        — зняти шарик цього глядача
 //   !ялинка засвітись        — запалити всю ялинку
 //   !ялинка чисто            — зняти всі прикраси й погасити вогники
 // Лише для гірлянди:
@@ -111,6 +114,16 @@ public class CPHInline
             return Send(New("gift", Giver(nick), "1"));
         }
 
+        // Нагорода за бали каналу: шарик з аватаркою.
+        if (ev == "TwitchRewardRedemption")
+        {
+            if (Arg("rewardId").Length == 0 || login.Length == 0) return true;
+            bool ok = CPH.ObsIsConnected(ObsConnection) && Send(Face(nick, login, Avatar(Arg("userId"), "")));
+            Close(ok);
+            if (!ok) CPH.SendMessage("@" + nick + ", ялинка зараз не на зв'язку, бали повертаю. Спробуй трохи пізніше!", true);
+            return true;
+        }
+
         // Усе інше — команда !ялинка.
         if (Arg("command").Length > 0) return Command(nick, login);
         return true;
@@ -139,6 +152,12 @@ public class CPHInline
                 JObject o = New("chat", Name(w, s + 1, nick), "");
                 o["id"] = ((string)o["n"]).ToLowerInvariant();
                 return Send(o);
+            case "шарик":
+            case "кулька":
+                if (second.Length == 0) return Send(Face(nick, login, Avatar(Arg("userId"), login)));
+                string target = second.TrimStart('@').ToLowerInvariant();
+                return Send(Face(second.TrimStart('@'), target, Avatar("", target)));
+            case "зняти": return Send(New("unface", Name(w, s + 1, nick), ""));
             case "фолов": return Send(New("follow", Name(w, s + 1, nick), ""));
             case "рейд": return Send(New("raid", Name(w, s + 2, nick), Num(second, "10")));
             case "вперше":
@@ -153,8 +172,47 @@ public class CPHInline
             case "засвітись": return Send(New("party"));
             case "чисто": return Send(New("clear"));
         }
-        CPH.SendMessage("!ялинка: донат 500 Нік · бітси 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · засвітись · чисто · гірлянда: фолов Нік · рейд 42 Нік · вперше Нік · смерть · сніг · трактор · завірюха Нік", true);
+        CPH.SendMessage("!ялинка: донат 500 Нік · бітси 500 Нік · сабки 5 Нік · стрік 25 Нік · апельсин Нік · вогник Нік · шарик Нік · зняти Нік · засвітись · чисто · гірлянда: фолов Нік · рейд 42 Нік · вперше Нік · смерть · сніг · трактор · завірюха Нік", true);
         return true;
+    }
+
+    // ---------- шарик з аватаркою ----------
+    private JObject Face(string nick, string login, string avatar)
+    {
+        JObject o = New("face", nick, "");
+        o["id"] = login;
+        o["a"] = avatar;
+        o["c"] = Arg("color");
+        return o;
+    }
+
+    // Адреса аватарки з Twitch. Якщо не вийшло, на шарику буде перша літера ніка.
+    private string Avatar(string userId, string login)
+    {
+        try
+        {
+            var info = userId.Length > 0 ? CPH.TwitchGetExtendedUserInfoById(userId) : CPH.TwitchGetExtendedUserInfoByLogin(login);
+            if (info != null && info.ProfileImageUrl != null) return info.ProfileImageUrl;
+        }
+        catch (Exception ex)
+        {
+            CPH.LogWarn("[Ялинка] Не вдалося взяти аватарку: " + ex.Message);
+        }
+        return "";
+    }
+
+    // Закрити нагороду в черзі Twitch або повернути бали. Працює, якщо нагороду створено через Streamer.bot.
+    private void Close(bool done)
+    {
+        try
+        {
+            if (done) CPH.TwitchRedemptionFulfill(Arg("rewardId"), Arg("redemptionId"));
+            else CPH.TwitchRedemptionCancel(Arg("rewardId"), Arg("redemptionId"));
+        }
+        catch (Exception ex)
+        {
+            CPH.LogWarn("[Ялинка] Не вдалося закрити нагороду: " + ex.Message);
+        }
     }
 
     // ---------- відправлення в OBS ----------

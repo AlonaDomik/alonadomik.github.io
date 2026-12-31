@@ -46,6 +46,9 @@
       save();
     },
     orange(d) { const nick = str(d.n) || 'Зграя'; tree.hang({ type: 'orange', nick }, [nick, `${ORANGE_EVERY} повідомлень за стрім`, 'Вішаю апельсинку!']); },
+    // редімка за бали каналу: шарик з аватаркою
+    face(d) { const nick = str(d.n), id = (str(d.id) || nick).toLowerCase(); if (id) tree.hang({ type: 'face', nick: nick || id, id, a: str(d.a), col: str(d.c) }, [nick || id, 'шарик за бали каналу', 'Вішаю твій шарик!']); },
+    unface(d) { tree.unface(str(d.n)); },
     streak(d) { const nick = str(d.n) || 'Зграя', v = Math.round(num(d.v)); tree.hang({ type: 'cookie', n: v || 1, nick }, [nick, `стрік: ${v} ${plural(v, 'стрім', 'стріми', 'стрімів')}`, 'Вішаю пряник-лапку!']); },
     gift(d) {
       const nick = str(d.n) || 'Анонім', v = Math.max(1, Math.round(num(d.v)));

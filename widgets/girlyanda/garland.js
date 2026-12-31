@@ -108,7 +108,7 @@ window.Garland = function (cv, opt = {}) {
     if (!lit) { ctx.strokeStyle = 'rgba(240,248,255,.45)'; ctx.lineWidth = 1; ctx.stroke(); } if (b.gold && lit) { ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2.2; ctx.stroke(); }
     ctx.fillStyle = `rgba(255,255,255,${lit ? .85 * clamp(k, .2, 1) : .5})`; ctx.beginPath(); ctx.ellipse(-1.6, 10.5, 1.5, 3.4, .2, 0, TAU); ctx.fill(); ctx.restore();
   }
-  const NEED = { ball: 1, glass: 1, crystal: 1, gift: 1, star: 1 };         // ці іграшки вішає лапка Апероль
+  const NEED = { face: 1, ball: 1, glass: 1, crystal: 1, gift: 1, star: 1 };         // ці іграшки вішає лапка Апероль
   function step(t, dt) {
     energy *= Math.exp(-dt / 9); blaze = Math.max(0, blaze - dt); level = Math.min(1, level + dt / 330);   // за 5 хвилин гілки знову засніжені
     sw.forEach((s, i) => { const m0 = s.mid ? 3 : 17, amp = (s.mid ? .5 : 1) * (2 + Math.min(energy, 1) * 6), to = Math.sin(t * .8 + i * .9) * amp; s.v += (-(s.o - to - gale * m0 * (.8 + .5 * Math.sin(t * 2.1 + i) + .35 * Math.sin(t * 6.7 + i * 2))) * 26 - s.v * 2.3) * dt; if (gale > .05) s.u += Math.sin(t * 8.3 + i * 1.7) * gale * (s.mid ? 60 : 420) * dt; s.o += s.v * dt; s.u += (-s.q * 34 - s.u * 2.6) * dt; s.q += s.u * dt; const m = s.mid ? 3 : 18; s.o = clamp(s.o, -m * 1.4, m * 1.4); s.q = clamp(s.q, -m, m * .8); });
@@ -156,14 +156,16 @@ window.Garland = function (cv, opt = {}) {
   }
 
   // ---------- дії ----------
-  const RANK = { orange: 0, cookie: 1, gift: 2, crystal: 2.5, ball: 3, glass: 4 }, EDGE = { orange: '#ff9a2e', cookie: '#e09a4c', gift: '#a45cff', ball: '#ff6a2b', glass: '#ff4fc3', star: '#ffc53a' };
+  const RANK = { orange: 0, cookie: 1, face: 1.5, gift: 2, crystal: 2.5, ball: 3, glass: 4 }, EDGE = { face: '#19b5f2', orange: '#ff9a2e', cookie: '#e09a4c', gift: '#a45cff', ball: '#ff6a2b', glass: '#ff4fc3', star: '#ffc53a' };
   const paid = it => RANK[it.type] >= 2.5;
   // Місце для іграшки: спершу вільне, потім те, де висить найменш важлива й найстаріша. Донати й бітси місце отримують завжди.
+  const isFace = (it, who) => it && it.type === 'face' && [it.id, String(it.nick).toLowerCase()].includes(who);
   function place(it) {
-    const busy = queue.concat(job && !job.done ? [job] : []).map(j => j.to), open = slots.filter(s => !busy.includes(s)), big = paid(it) ? 1 : 0, order = (a, b) => RANK[a.item.type] - RANK[b.item.type] || a.item.ord - b.item.ord;
-    const f = open.filter(s => !s.item), same = f.filter(s => s.big === big); if (same.length) return pick(same);
+    if (it.type === 'face') { const own = slots.find(s => isFace(s.item, it.id)); if (own) return own; }      // у глядача один шарик, повторний висить там само
+    const busy = queue.concat(job && !job.done ? [job] : []).map(j => j.to), open = slots.filter(s => !busy.includes(s)), big = paid(it) ? 1 : 0, must = big || it.type === 'face', order = (a, b) => RANK[a.item.type] - RANK[b.item.type] || a.item.ord - b.item.ord;
+    const f = open.filter(s => !s.item), same = f.filter(s => s.big === big && !(it.type === 'face' && s.x > 1516)); if (same.length) return pick(same);
     const weak = open.filter(s => s.item && RANK[s.item.type] <= RANK[it.type]).sort(order), here = weak.filter(s => s.big === big);
-    if (big && here.length && !paid(here[0].item)) return here[0]; if (f.length) return pick(f); return here[0] || weak[0] || (big ? open.filter(s => s.item).sort(order)[0] : null) || null;
+    if (big && here.length && !paid(here[0].item)) return here[0]; if (f.length) return pick(f); return here[0] || weak[0] || (must ? open.filter(s => s.item).sort(order)[0] : null) || null;
   }
   function settle(j) { j.it.t = -99; j.it.type === 'star' ? star = j.it : j.to.item = j.it; }
   // темні кольори ніків робимо яскравішими, щоб вогник було видно
@@ -192,11 +194,14 @@ window.Garland = function (cv, opt = {}) {
     spark(id) { const b = bulbs.find(b => b.on && b.id === id); if (b && !asleep()) { b.pulse = now + 2; push(b.x0, .5); burst(b.x, b.y + 12, 22, ['#ecd9ff', '#a866ff', '#5ff0e4', '#fff'], 190); bell(1568, 0, .04); } },
     // it: {type: ball | glass | crystal | orange | cookie | gift | star, nick, n, c, k}; why — другий рядок підпису
     hang(it, why) {
+      if (it.type === 'face' && !it.col) { const b = bulbs.find(b => b.on && b.id === it.id); if (b) it.col = b.col; }      // обідок шарика кольору вогника глядача
       const top = it.type === 'star', to = top ? { x: STAR[0], y: STAR[1] } : place(it); if (!to) return; it.ord = ord++;
       const j = { it, to, x: to.x, y: top ? 4 : to.y, h: top ? 134 : hOf(it), say: [it.nick, why], paw: !!NEED[it.type], col: it.type === 'crystal' ? T.GEMGLOW[it.c || 0] : EDGE[it.type] };
       const vip = j => j.it.type === 'star' || paid(j.it), i = vip(j) ? queue.findIndex(q => !vip(q)) : -1; i < 0 ? queue.push(j) : queue.splice(i, 0, j);
       if (asleep()) while (queue.length > 3) settle(queue.shift()); changed();
     },
+    // модератор знімає шарик глядача
+    unface(who) { who = String(who || '').toLowerCase(); slots.forEach(s => { if (isFace(s.item, who)) { if (!asleep()) burst(s.x, s.y + 30, 14, ['#fff', '#d5e8f4'], 90); s.item = null; } }); queue = queue.filter(j => !isFace(j.it, who)); tags = tags.filter(t => String(t.a).toLowerCase() !== who); changed(); },
     shout(id) {
       if (asleep() || now - partyAt < 90) return; shouts.set(id, now); bell(523 + 40 * shouts.size, 0, .04);
       if (shouts.size >= CROWD) return api.party(); tag('засвітись!', `кричать ${shouts.size} з ${CROWD}`, 1350, 168, '#ffb21f', 6);
@@ -209,7 +214,7 @@ window.Garland = function (cv, opt = {}) {
     clear() { slots.forEach(s => s.item = null); bulbs.forEach(b => Object.assign(b, { on: 0, id: '', nick: '', seen: 0, gold: 0, pulse: 0 })); star = null; queue = []; job = null; tags = []; shouts.clear(); wasFull = false; blaze = 0; level = .3; changed(); },
     // знімок для відновлення після перезавантаження джерела; те, що ще в черзі, вважаємо вже повішеним
     save() {
-      const clean = ({ type, nick, n, c, k, ord }) => ({ type, nick, n, c, k, ord }), items = new Map(slots.map((s, i) => [i, s.item]).filter(e => e[1])); let top = star;
+      const clean = ({ type, nick, n, c, k, ord, id, a, col }) => ({ type, nick, n, c, k, ord, id, a, col }), items = new Map(slots.map((s, i) => [i, s.item]).filter(e => e[1])); let top = star;
       (job && !job.done ? [job] : []).concat(queue).forEach(j => { j.it.type === 'star' ? top = j.it : items.set(slots.indexOf(j.to), j.it); });
       return { ord, wasFull, level, star: top && clean(top), items: [...items].map(([i, it]) => [i, clean(it)]), bulbs: bulbs.map((b, i) => b.on ? [i, b.id, b.nick, b.col, b.seen, b.gold] : 0).filter(Boolean) };
     },

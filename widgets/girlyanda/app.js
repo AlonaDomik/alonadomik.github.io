@@ -53,6 +53,9 @@
       const c = st.count[id] = (st.count[id] || 0) + 1; if (c === ORANGE_EVERY) orange(nick || id);
     },
     orange(d) { orange(str(d.n) || 'Зграя'); },
+    // редімка за бали каналу: шарик з аватаркою
+    face(d) { const nick = str(d.n), id = (str(d.id) || nick).toLowerCase(); if (id) G.hang({ type: 'face', nick: nick || id, id, a: str(d.a), col: str(d.c) }, 'мій шарик у зграї'); },
+    unface(d) { G.unface(str(d.n)); },
     streak(d) { const v = Math.max(1, Math.round(num(d.v))); G.hang({ type: 'cookie', n: v, nick: str(d.n) || 'Зграя' }, `стрік ${v} ${plural(v, 'стрім', 'стріми', 'стрімів')}`); },
     gift(d) { const v = Math.max(1, Math.round(num(d.v))); G.hang({ type: 'gift', n: v, nick: str(d.n) || 'Анонім' }, v === 1 ? 'подарункова сабка' : `подарункові сабки ×${v}`); },
     bits(d) {
