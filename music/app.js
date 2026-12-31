@@ -4,56 +4,70 @@
      {k:'add', r,id,t,a,d,u,w,alt}  новий трек: r — номер замовлення, id — відео, t — назва, a — виконавець, d — секунди,
                                     u — хто замовив, m — найбільша довжина черги, w:1 — за редімку (стає попереду звичайних), alt — запасні відео
      {k:'skip'} {k:'del',r} {k:'pause'} {k:'play'} {k:'vol',v} {k:'clear'}
+   Пульт у доку OBS (dock.html) шле ті самі події й кілька своїх через BroadcastChannel 'alona-music'.
    Чергу веде ця сторінка й пам'ятає її після оновлення джерела. */
 (function () {
   // Фонова музика між замовленнями: посилання на плейлист YouTube (відкритий або за посиланням). Порожньо — без фону.
   const PLAYLIST = 'https://music.youtube.com/playlist?list=PLYpRWq7o2uSk';   // «Новорічні»
 
   const q = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1));
-  let MAX = 10; const CMD = q.get('cmd') || '!sr', ROWS = 5, KEY = 'alona_music', DEMO = q.has('demo');
+  let MAX = 10; const CMD = q.get('cmd') || '!sr', ROWS = 5, KEY = Music.KEY, DEMO = q.has('demo');
   const STUCK = 45000;          // стільки трек може не рухатись (завантаження, реклама), перш ніж вважати його несправним
   const KEEP = 3 * 3600000;     // черга, старша за 3 години, після перезапуску OBS не повертається
   const $ = id => document.getElementById(id), root = $('root'), now = () => Date.now();
-  const clean = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+  const clean = Music.clean, mmss = Music.mmss;
 
-  let S = { cur: null, pos: 0, q: [], paused: false, vol: Math.min(100, +(q.get('vol') || 50)) };
+  let S = { cur: null, pos: 0, q: [], paused: false, vol: Math.min(100, +(q.get('vol') || 50)), duck: false, hidden: false, shuffle: q.get('shuffle') !== '0', open: true, hist: [] };
   let yt = null, ready = false, started = false, moved = now(), lastT = -1, retried = false, strikes = 0, dur = 0, ad = false, fails = [], failN = now(), noticeT = 0;
 
   /* ---------- пам'ять ---------- */
-  function save() { if (DEMO) return; try { localStorage.setItem(KEY, JSON.stringify({ ...S, cur: S.cur && S.cur.bg ? null : S.cur, ts: now() })); } catch (e) {} }
+  function save() { if (DEMO) return; try { localStorage.setItem(KEY, JSON.stringify({ ...S, cur: S.cur && S.cur.bg ? null : S.cur, duck: false, ts: now() })); } catch (e) {} }
   if (!DEMO) try {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (o && now() - o.ts < KEEP) S = { ...S, cur: o.cur, pos: o.pos || 0, q: o.q || [], paused: !!o.paused, vol: o.vol };
-    else if (o) S.vol = o.vol;
+    if (o && now() - o.ts < KEEP) S = { ...S, cur: o.cur, pos: o.pos || 0, q: o.q || [], paused: !!o.paused, hist: o.hist || [] };
+    if (o) S = { ...S, vol: o.vol, shuffle: o.shuffle !== false, hidden: !!o.hidden, open: o.open !== false };
   } catch (e) {}
 
   /* ---------- фонова музика, коли замовлень немає ---------- */
   const listOf = u => (String(u || '').match(/[?&]list=([\w-]+)/) || [])[1] || String(u || '').trim();
-  const LIST = listOf(q.has('list') ? q.get('list') : PLAYLIST); let cuing = false, listBad = false, bg = [], bgAt = 0, bgPos = 0;
-  function split(raw, channel) {
-    let t = clean(raw).replace(/[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|офіційн|кліп|прем.?єра|\bHD\b|\b4K\b|\bMV\b)[^)\]]*[)\]]/gi, '').replace(/\s*[|].*$/, '').trim() || clean(raw);
-    const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/); if (/ - Topic$/.test(channel) || !m) return [t, clean(channel).replace(/ - Topic$|VEVO$/, '')];
-    return [m[2], m[1]];
-  }
+  const LIST = listOf(q.has('list') ? q.get('list') : PLAYLIST); let cuing = false, listBad = false, bgList = [], bg = [], bgAt = 0, bgPos = 0;
   function cueList() { if (LIST && !listBad && !bg.length && ready) { cuing = true; yt.cuePlaylist({ listType: 'playlist', list: LIST }); return true; } return false; }
-  function bgNext() { if (!bg.length) return null; const id = bg[bgAt % bg.length]; return { bg: 1, id, t: '', a: '', d: 0 }; }
+  // Назви треків плейлиста збирає пульт (dock.html); тут беремо їх зі спільної пам'яті, щоб показати одразу.
+  function bgTrack(id) { const n = Music.names()[id] || []; return { bg: 1, id, t: n[0] || '', a: n[1] || '', d: 0 }; }
+  function bgNext() { return bg.length ? bgTrack(bg[bgAt % bg.length]) : null; }
+  function mix() {                                       // порядок фону: вперемішку або як у плейлисті; поточний трек лишається на місці
+    const at = bg[bgAt % bg.length]; bg = bgList.slice();
+    if (S.shuffle) for (let i = bg.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bg[i], bg[j]] = [bg[j], bg[i]]; }
+    if (at && S.cur) { const i = bg.indexOf(at); if (S.shuffle) { bg.splice(i, 1); bg.unshift(at); bgAt = 0; } else bgAt = Math.max(0, i); } else bgAt = 0;
+  }
 
   /* ---------- відтворення ---------- */
+  const loud = () => S.duck ? Math.round(S.vol * .3) : S.vol, setVol = () => { if (ready) yt.setVolume(loud()); };
   function load(from) {
     started = false; lastT = -1; moved = now(); dur = S.cur ? S.cur.d || 0 : 0;
     if (!ready || !S.cur) return;
     cuing = false;
-    yt.setVolume(S.vol);
+    setVol();
     const o = { videoId: S.cur.id, startSeconds: Math.floor(from || 0) };
     if (S.paused) yt.cueVideoById(o); else yt.loadVideoById(o);
   }
   function next() {
     retried = false; S.pos = 0;
-    S.cur = S.q.shift() || bgNext(); if (S.cur && S.cur.bg) { S.pos = bgPos; bgPos = 0; }
+    S.cur = S.q.shift() || bgNext(); if (S.cur && S.cur.bg) { S.pos = bgPos; bgPos = 0; } else if (S.cur) { S.pos = S.cur.pos || 0; delete S.cur.pos; }
     if (S.cur) load(S.pos); else if (!cueList() && ready) yt.stopVideo();
     changed();
   }
-  function finished() { if (S.cur && S.cur.bg) bgAt++; next(); }
+  function remember() { const c = S.cur; if (c && c.t) { S.hist.push({ id: c.id, t: c.t, a: c.a, u: c.u || '', d: c.d || Math.round(dur), bg: c.bg ? 1 : 0 }); S.hist = S.hist.slice(-30); } }
+  function finished(bad) { if (!bad) remember(); if (S.cur && S.cur.bg) bgAt++; next(); }
+  // Поточний трек поступається місцем: замовлення повертається на початок черги й потім дограє, фон запам'ятовує, де зупинився.
+  function setAside() { const c = S.cur; if (!c) return; if (c.bg) bgPos = S.pos; else S.q.unshift({ ...c, pos: S.pos }); }
+  function playNow(t, pos) { retried = false; S.paused = false; S.cur = t; S.pos = pos || 0; load(S.pos); changed(); }
+  function pickBg(id) { const i = bg.indexOf(id); setAside(); if (i >= 0) bgAt = i; bgPos = 0; playNow(bgTrack(id)); }
+  function previous() {
+    if (S.pos > 5 || !S.hist.length) { S.pos = 0; if (ready && S.cur) { if (started) yt.seekTo(0, true); else load(0); } return; }
+    const h = S.hist.pop(), c = S.cur; if (c && !c.bg) S.q.unshift({ ...c, pos: 0 }); bgPos = 0;
+    if (h.bg && bg.includes(h.id)) { bgAt = bg.indexOf(h.id); playNow(bgTrack(h.id)); } else playNow({ r: 'h' + now(), id: h.id, t: h.t, a: h.a, u: h.u, d: h.d, w: 0, alt: [] });
+  }
   function fail(why) {
     if (!S.cur) return;
     if (S.cur.alt && S.cur.alt.length) {               // є запасне відео з тією ж піснею
@@ -63,18 +77,18 @@
       fails.push({ n: ++failN, u: S.cur.u, t: S.cur.t, why }); fails = fails.slice(-5);
       notice(why === 'embed' ? 'Це відео не грає поза YouTube, беремо наступне' : 'Відео не завантажилось, беремо наступне');
     }
-    finished();
+    finished(true);
   }
   let fadeT = 0;
   function fadeThen(fn) {
     clearInterval(fadeT); if (!ready || !started || S.paused) return fn();
-    let v = S.vol; fadeT = setInterval(() => { v -= S.vol / 10; if (v > 0) yt.setVolume(v); else { clearInterval(fadeT); fn(); } }, 60);
+    let v = loud(); const step = Math.max(1, v / 10); fadeT = setInterval(() => { v -= step; if (v > 0) yt.setVolume(v); else { clearInterval(fadeT); fn(); } }, 60);
   }
   function onState(e) {
     if (e.data === 1) {
       if (!started) {
         started = true; strikes = 0; if (ad) { ad = false; notice(''); } dur = yt.getDuration() || dur;
-        if (S.cur && S.cur.bg) { const d = yt.getVideoData && yt.getVideoData() || {}; [S.cur.t, S.cur.a] = split(d.title || 'Музика зграї', d.author || ''); changed(); }
+        if (S.cur && S.cur.bg) { const d = yt.getVideoData && yt.getVideoData() || {}; if (!S.cur.t || d.title) [S.cur.t, S.cur.a] = Music.split(d.title || 'Музика зграї', d.author || S.cur.a || ''); changed(); }
       }
       if (S.paused) yt.pauseVideo();
       moved = now(); paint();
@@ -90,8 +104,7 @@
   }
   function grabList() {
     cuing = false;
-    bg = (yt.getPlaylist && yt.getPlaylist() || []).slice();
-    if (q.get('shuffle') !== '0') for (let i = bg.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bg[i], bg[j]] = [bg[j], bg[i]]; }
+    bgList = (yt.getPlaylist && yt.getPlaylist() || []).slice(); mix(); dock.list();
     if (S.cur) load(S.pos); else if (S.q.length) next(); else if (bg.length) onAir(live => { if (live && !S.cur) next(); });
   }
   // Поки OBS відкритий без ефіру, фон сам не починається: його вмикає старт ефіру або !грай.
@@ -123,7 +136,7 @@
       playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
       events: {
         onReady() {
-          ready = true; yt.setVolume(S.vol);
+          ready = true; setVol();
           if (cueList()) return;
           if (S.cur) load(S.pos); else if (S.q.length) next();
         },
@@ -150,21 +163,32 @@
         else if (S.cur.bg) { bgPos = S.pos; fadeThen(next); }
         break;
       }
-      case 'skip': if (S.cur) { S.paused = false; fadeThen(finished); } break;
+      case 'skip': if (S.cur) { S.paused = false; fadeThen(() => finished()); } break;
       case 'del': S.q = S.q.filter(x => x.r !== p.r); break;
       case 'pause': S.paused = true; if (ready && S.cur) yt.pauseVideo(); break;
       case 'play': S.paused = false; if (!S.cur) { if (bg.length) next(); } else if (ready) { if (started) yt.playVideo(); else load(S.pos); } break;
-      case 'vol': S.vol = Math.max(0, Math.min(100, +p.v || 0)); if (ready) yt.setVolume(S.vol); break;
+      case 'vol': S.vol = Math.max(0, Math.min(100, +p.v || 0)); setVol(); break;
       case 'clear': S.q = []; S.cur = null; S.pos = 0; S.paused = false; if (ready) yt.stopVideo(); if (p.bg !== 0 && bg.length) next(); break;
+      // далі — лише від пульта (dock.html)
+      case 'prev': previous(); break;
+      case 'seek': if (ready && S.cur && started) { S.pos = Math.max(0, +p.v || 0); yt.seekTo(S.pos, true); } break;
+      case 'now': { const i = S.q.findIndex(x => x.r === p.r); if (i < 0) return; const t = S.q.splice(i, 1)[0]; fadeThen(() => { setAside(); const pos = t.pos; delete t.pos; playNow(t, pos); }); break; }
+      case 'move': { const i = S.q.findIndex(x => x.r === p.r), j = i + (p.v < 0 ? -1 : 1); if (i < 0 || j < 0 || j >= S.q.length) return; [S.q[i], S.q[j]] = [S.q[j], S.q[i]]; break; }
+      case 'pick': if (!p.id) return; if (bg.includes(p.id)) fadeThen(() => pickBg(p.id)); else fadeThen(() => { setAside(); playNow(own(p)); }); break;
+      case 'queue': if (!p.id || S.q.some(x => x.id === p.id)) return; S.q.push(own(p)); if (!S.cur) next(); else if (S.cur.bg) { bgPos = S.pos; fadeThen(next); } break;
+      case 'shuffle': S.shuffle = !!p.v; if (bgList.length) { mix(); dock.list(); } break;
+      case 'duck': S.duck = !!p.v; setVol(); break;
+      case 'hide': S.hidden = !!p.v; break;
+      case 'open': S.open = !!p.v; break;
       default: return;
     }
     changed();
   }
+  const own = p => ({ r: 's' + now() + Math.floor(Math.random() * 99), id: p.id, t: clean(p.t), a: clean(p.a), d: 0, u: '', w: 0, alt: [] });
   const read = e => { try { return typeof e.detail === 'string' ? JSON.parse(e.detail) : e.detail; } catch (x) { return null; } };
   addEventListener('alona-music', e => take(read(e)));
 
   /* ---------- малювання ---------- */
-  const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
   function paint() {
     const c = S.cur, d = dur || (c && c.d) || 0;
     $('track').style.setProperty('--p', (c && d ? Math.min(100, S.pos / d * 100) : 0).toFixed(2) + '%');
@@ -175,10 +199,10 @@
   function fit() { const t = $('title'); for (let s = 4.2; s >= 3; s -= .2) { t.style.fontSize = s + 'rem'; if (t.scrollHeight <= t.clientHeight + 2 && (s <= 3.4 || t.clientHeight < s * 1.14 * 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize))) break; } }
   let shown = '', rows = new Map(), first = true;
   function drawTrack() {
-    const c = S.cur, key = c ? c.id + c.t : '-';
+    const c = S.cur, key = c ? c.id + c.t : S.open ? '-' : '--';
     if (key === shown) return; shown = key;
-    $('title').textContent = c ? c.t || 'Музика зграї' : 'Яку пісню вмикаємо?';
-    $('artist').textContent = c ? c.a : 'Напиши назву в чат';
+    $('title').textContent = c ? c.t || 'Музика зграї' : S.open ? 'Яку пісню вмикаємо?' : 'Музика зграї';
+    $('artist').textContent = c ? c.a : S.open ? 'Напиши назву в чат' : 'Скоро заграє';
     fit();
     [$('title'), $('artist')].forEach(el => { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); });
     const pic = $('pic'); pic.classList.remove('ok'); pic.onload = () => { if (pic.naturalWidth > 120) pic.classList.add('ok'); };   // 120 px — сіра заглушка YouTube
@@ -189,9 +213,10 @@
     const w = $('who'), c = S.cur; root.classList.toggle('warn', !!drawWho.msg);
     if (drawWho.msg) { w.textContent = drawWho.msg; return; }
     if (c && c.u) { const b = document.createElement('b'); b.textContent = c.u; w.replaceChildren('Трек від ', b); }
-    else w.textContent = c ? 'Фонова музика' : '';
+    else w.textContent = c ? c.bg ? 'Фонова музика' : 'Вибір стрімера' : '';
   }
   function notice(m, ms) { clearTimeout(noticeT); drawWho.msg = m; drawWho(); if (m) noticeT = setTimeout(() => notice(''), ms || 7000); }
+  function how(open) { const b = document.createElement('b'); b.textContent = CMD; $('how').replaceChildren(...(open ? [b, ' назва або посилання YouTube'] : ['Нові замовлення зараз не приймаємо'])); }
   function drawQueue() {
     const list = S.q.slice(0, S.q.length > ROWS ? ROWS - 1 : ROWS), seen = new Set();
     list.forEach((t, i) => {
@@ -209,42 +234,68 @@
     const rest = S.q.length - list.length, words = ['трек', 'треки', 'треків'], w = rest % 100 > 10 && rest % 100 < 20 ? 2 : rest % 10 === 1 ? 0 : rest % 10 > 1 && rest % 10 < 5 ? 1 : 2;
     $('more').hidden = !rest; $('more').textContent = 'і ще ' + rest + ' ' + words[w];
     $('empty').style.opacity = S.q.length ? 0 : 1;
-    $('empty').lastChild.textContent = S.cur && !S.cur.bg ? 'Твій трек буде наступним' : 'Твій трек заграє одразу';
+    $('empty').firstChild.textContent = S.open ? 'Черга вільна' : 'Замовлення закриті';
+    how(S.open);
+    $('empty').lastChild.textContent = !S.open ? 'Відкриємо трохи згодом' : S.cur && !S.cur.bg ? 'Твій трек буде наступним' : 'Твій трек заграє одразу';
     $('count').textContent = S.q.length + ' / ' + MAX;
   }
   let awayT = 0;
   function changed() {
-    root.classList.toggle('idle', !S.cur); drawTrack(); drawWho(); drawQueue(); paint(); save(); link.push();
-    if (q.get('hide') === '1') { clearTimeout(awayT); if (S.cur || S.q.length) root.classList.remove('away'); else awayT = setTimeout(() => root.classList.add('away'), 8000); }
+    root.classList.toggle('idle', !S.cur); drawTrack(); drawWho(); drawQueue(); paint(); save(); link.push(); dock.push();
+    clearTimeout(awayT);
+    if (S.hidden) root.classList.add('away');
+    else if (q.get('hide') !== '1' || S.cur || S.q.length) root.classList.remove('away');
+    else awayT = setTimeout(() => root.classList.add('away'), 8000);
   }
 
-  /* ---------- зворотний зв'язок зі Streamer.bot (необов'язковий) ----------
-     Адреса джерела з #obs=ПАРОЛЬ_WebSocket: сторінка кладе точний стан у пам'ять самого OBS, а Streamer.bot його звідти читає.
-     Пароль стоїть після #, тому на сервер сайту не потрапляє. Без нього Streamer.bot рахує чергу за тривалістю треків. */
-  const link = (function () {
-    if (!hash.has('obs')) return { push() {} };
-    let ws = null, ok = false, t = 0;
-    const sha = async s => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))));
+  /* ---------- пульт у доку OBS (dock.html): та сама адреса сайту, той самий OBS, тому говорять напряму ---------- */
+  const dock = (function () {
+    let ch = null; try { ch = new BroadcastChannel(Music.CHANNEL); } catch (e) {}
+    const say = o => { try { if (ch) ch.postMessage({ from: 'player', ...o }); } catch (e) {} };
+    const slim = x => x && { r: x.r, id: x.id, t: x.t, a: x.a, u: x.u, w: x.w, d: x.d, bg: x.bg };
     function push() {
-      if (!ok) return; clearTimeout(t);
-      t = setTimeout(() => ws.send(JSON.stringify({ op: 6, d: { requestType: 'SetPersistentData', requestId: 'm', requestData: { realm: 'OBS_WEBSOCKET_DATA_REALM_PROFILE', slotName: KEY,
-        slotValue: { ts: now(), cur: S.cur && !S.cur.bg ? { r: S.cur.r, pos: Math.round(S.pos), d: Math.round(dur) } : null, q: S.q.map(x => x.r), paused: S.paused, bg: S.cur && S.cur.bg ? S.cur.t + (S.cur.a ? ' — ' + S.cur.a : '') : '', fails } } } })), 150);
+      say({ s: { cur: slim(S.cur), pos: S.pos, dur: dur || S.cur && S.cur.d || 0, on: started && !S.paused, paused: S.paused, ad, vol: S.vol, duck: S.duck, hidden: S.hidden, shuffle: S.shuffle, open: S.open,
+        q: S.q.map(slim), hist: S.hist, max: MAX, next: bg.length ? bg[(bgAt + (S.cur && S.cur.bg ? 1 : 0)) % bg.length] : '', link: link.state(), msg: drawWho.msg || '' } });
     }
+    const list = () => say({ list: bgList, bad: listBad });
+    if (ch) ch.onmessage = e => { const p = e.data; if (!p || p.to !== 'player') return; if (p.k === 'hello') { list(); push(); } else if (p.k === 'link') link.redo(); else take(p); };
+    if (!DEMO || q.has('dock')) setInterval(push, 1000);
+    return { push, list };
+  })();
+
+  /* ---------- зворотний зв'язок зі Streamer.bot (необов'язковий) ----------
+     Сторінка кладе точний стан у пам'ять самого OBS (через його WebSocket), а Streamer.bot його звідти читає.
+     Порт і пароль вписують у пульті, вони лишаються в пам'яті цього OBS. Можна й в адресі джерела: #obs=ПАРОЛЬ&port=4455.
+     Без зв'язку Streamer.bot рахує чергу за тривалістю треків. */
+  const link = (function () {
+    let ws = null, st = 'off', t = 0, again = 0;
+    const sha = async x => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)))));
+    function creds() { if (hash.has('obs')) return { pw: hash.get('obs'), port: hash.get('port') || 4455 }; try { return JSON.parse(localStorage.getItem(KEY + '_obs') || 'null'); } catch (e) { return null; } }
+    function push() {
+      if (st !== 'ok') return; clearTimeout(t);
+      t = setTimeout(() => {
+        if (st !== 'ok') return; const c = S.cur, item = x => ({ r: x.r, id: x.id, t: x.t, a: x.a, d: x.d || 0, u: x.u || '', w: x.w || 0 });
+        ws.send(JSON.stringify({ op: 6, d: { requestType: 'SetPersistentData', requestId: 'm', requestData: { realm: 'OBS_WEBSOCKET_DATA_REALM_PROFILE', slotName: KEY,
+          slotValue: { ts: now(), cur: c && !c.bg ? { ...item(c), pos: Math.round(S.pos), d: Math.round(dur) } : null, items: S.q.map(item), paused: S.paused, open: S.open, bg: c && c.bg ? c.t + (c.a ? ' — ' + c.a : '') : '', fails } } } }));
+      }, 150);
+    }
+    function set(v) { if (st !== v) { st = v; dock.push(); } }
     function open() {
-      try { ws = new WebSocket('ws://127.0.0.1:' + (hash.get('port') || 4455)); } catch (e) { return; }
-      ws.onmessage = async ev => {
+      clearTimeout(again); const c = creds(); if (!c || DEMO) return set('off');
+      set('wait'); const w = ws = new WebSocket('ws://127.0.0.1:' + (c.port || 4455));
+      w.onmessage = async ev => {
         const m = JSON.parse(ev.data);
         if (m.op === 0) {
           const d = { rpcVersion: 1, eventSubscriptions: 0 }, a = m.d.authentication;
-          if (a) d.authentication = await sha(await sha(hash.get('obs') + a.salt) + a.challenge);
-          ws.send(JSON.stringify({ op: 1, d }));
+          if (a) d.authentication = await sha(await sha((c.pw || '') + a.salt) + a.challenge);
+          w.send(JSON.stringify({ op: 1, d }));
         }
-        if (m.op === 2) { ok = true; push(); }
+        if (m.op === 2 && w === ws) { set('ok'); push(); }
       };
-      ws.onclose = () => { ok = false; setTimeout(open, 5000); };
+      w.onclose = e => { if (w !== ws) return; set(e.code === 4009 ? 'pw' : 'no'); again = setTimeout(open, e.code === 4009 ? 60000 : 5000); };
     }
-    open(); setInterval(push, 10000);
-    return { push };
+    setTimeout(open, 0); setInterval(push, 10000);
+    return { push, state: () => st, redo() { if (ws) { const w = ws; ws = null; w.onclose = null; try { w.close(); } catch (e) {} } st = 'off'; open(); } };
   })();
 
   /* ---------- старт ---------- */
@@ -253,7 +304,6 @@
     const b = document.createElement('div'); b.className = 'bulb'; b.style.cssText = `left:${x * 1.92}rem;top:${y * .615}rem;animation-delay:-${(i * .83 % 2.4).toFixed(2)}s`; root.append(b);
   });
   ['#63e6ff', '#ff9be0', '#ffd27a'].forEach((c, i) => { root.insertAdjacentHTML('beforeend', `<svg class="note" viewBox="0 0 24 24" style="color:${c};animation-delay:${i * 1.8}s;margin-left:${i * 2.2}rem"><path d="M9 4.5 20 2v3.6L11 7.7V17H9z"/><path d="M18 5h2v9.6h-2z"/><ellipse cx="7.6" cy="17.4" rx="3.4" ry="2.7"/><ellipse cx="16.7" cy="15" rx="3.4" ry="2.7"/></svg>`); });
-  const cmd = document.createElement('b'); cmd.textContent = CMD; $('how').append(cmd, ' назва або посилання YouTube');
   window.MusicOverlay = { take, state: () => S };
   changed();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.cur || shown) fit(); });

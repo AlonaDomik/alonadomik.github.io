@@ -12,7 +12,7 @@
 //   Twitch → Channel Reward → Reward Redemption → твоя редімка
 //   OBS Studio → Streaming Started          (вмикає фонову музику)
 //   OBS Studio → Streaming Stopped          (зупиняє музику й очищає чергу)
-//   Core → Timed Actions → раз на 10 секунд  (лише якщо в адресі джерела є #obs=…; див. readme.txt)
+//   Core → Timed Actions → раз на 10 секунд  (лише якщо пульт з'єднано з OBS; див. readme.txt)
 //
 // Команди:
 //   !sr назва або посилання  (або !трек)  — замовити
@@ -64,6 +64,7 @@ public class CPHInline
         public List<Track> q = new List<Track>();
         public long s, p, fail;
         public string bg = "";
+        public bool closed;            // замовлення закрито з пульта
     }
 
     private class Oops : Exception { public Oops(string m) : base(m) { } }
@@ -100,7 +101,7 @@ public class CPHInline
             case "!трек": Order(st, false); return;
 
             case "!пісня":
-                if (st.q.Count > 0) Say("Зараз грає " + Name(st.q[0]) + ", трек від " + st.q[0].u + ".");
+                if (st.q.Count > 0) Say("Зараз грає " + Name(st.q[0]) + (string.IsNullOrEmpty(st.q[0].u) ? "" : ", трек від " + st.q[0].u) + ".");
                 else Say(st.bg.Length > 0 ? "Зараз грає " + st.bg + "." : "Зараз нічого не грає. Замов трек: !sr назва або посилання.");
                 return;
 
@@ -158,6 +159,7 @@ public class CPHInline
             string login = Login();
             if (text.Length == 0) throw new Oops("напиши після команди назву пісні або посилання з YouTube: !sr назва.");
             if (!CPH.ObsIsConnected(ObsConnection)) throw new Oops("музика зараз недоступна, спробуй трохи згодом.");
+            if (st.closed) throw new Oops("замовлення зараз закриті. Відкриємо трохи згодом.");
             if (st.q.Count > MaxQueue) throw new Oops("черга повна (" + MaxQueue + " з " + MaxQueue + "). Спробуй, коли дограє поточний трек.");
             if (!reward)
             {
@@ -343,7 +345,7 @@ public class CPHInline
         try { st = JsonConvert.DeserializeObject<State>(CPH.GetGlobalVar<string>(StateVar, true) ?? ""); } catch (Exception) { }
         if (st == null) st = new State();
         if (st.q == null) st.q = new List<Track>();
-        st.bg = "";
+        st.bg = ""; st.closed = false;
         if (Exact(st)) return st;
 
         // Точних даних від оверлея немає: рахуємо за тривалістю треків (3 секунди на завантаження кожного).
@@ -352,7 +354,8 @@ public class CPHInline
         return st;
     }
 
-    // Оверлей з #obs=… кладе свій стан у пам'ять OBS. Читаємо його: що справді грає і які треки не відкрились.
+    // Коли пульт з'єднано з OBS, оверлей кладе свій стан у пам'ять OBS. Читаємо його: що справді грає, який порядок
+    // після змін із пульта, чи відкриті замовлення і які треки не відкрились.
     private bool Exact(State st)
     {
         try
@@ -367,19 +370,27 @@ public class CPHInline
             long now = Now();
             if (v == null || Math.Abs(now - (long)v["ts"]) > 60000) return false;
 
-            List<string> order = new List<string>();
+            JArray items = v["items"] as JArray;
+            if (items == null) return false;
             JObject cur = v["cur"] as JObject;
-            if (cur != null) order.Add((string)cur["r"]);
-            foreach (JToken r in (JArray)v["q"]) order.Add((string)r);
+            st.bg = (string)v["bg"] ?? "";
 
             List<Track> q = new List<Track>();
-            foreach (string r in order) foreach (Track t in st.q) if (t.r == r) { q.Add(t); break; }
+            if (cur != null) q.Add(Known(st, cur));
+            // Грає фон, вибраний із пульта, а замовлення чекають: перше місце займає він.
+            else if (items.Count > 0) q.Add(new Track { r = "bg", id = "", t = st.bg, a = "", u = "", l = "", alt = new JArray() });
+            foreach (JToken i in items) q.Add(Known(st, i));
             // Щойно замовлене оверлей міг ще не встигнути показати у своєму стані.
-            foreach (Track t in st.q) if (!order.Contains(t.r) && t.at > (long)v["ts"] - 3000 && now - t.at < 20000) q.Add(t);
+            foreach (Track t in st.q)
+            {
+                bool there = false;
+                foreach (Track x in q) if (x.r == t.r) { there = true; break; }
+                if (!there && t.r != "bg" && t.at > (long)v["ts"] - 3000 && now - t.at < 20000) q.Add(t);
+            }
             st.q = q;
             if (cur != null) st.s = now - (long)cur["pos"] * 1000;
             st.p = (bool)v["paused"] ? now : 0;
-            st.bg = (string)v["bg"] ?? "";
+            st.closed = v["open"] != null && !(bool)v["open"];
 
             foreach (JToken f in (JArray)v["fails"])
             {
@@ -393,6 +404,14 @@ public class CPHInline
             return true;
         }
         catch (Exception e) { CPH.LogDebug("[Музика] Стан оверлея не прочитано: " + e.Message); return false; }
+    }
+
+    // Трек зі стану оверлея: беремо свій запис, а якщо його додано з пульта — створюємо.
+    private static Track Known(State st, JToken i)
+    {
+        string r = (string)i["r"];
+        foreach (Track t in st.q) if (t.r == r) return t;
+        return new Track { r = r, id = (string)i["id"] ?? "", t = (string)i["t"] ?? "", a = (string)i["a"] ?? "", u = (string)i["u"] ?? "", l = "", d = (int)(i["d"] ?? 0), w = (int)(i["w"] ?? 0), alt = new JArray() };
     }
 
     private void Store(State st) { CPH.SetGlobalVar(StateVar, JsonConvert.SerializeObject(st), true); }

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Пульт музики зграї</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1c1e29;--card:#272a38;--line:#383c4f;--ink:#f3f4fb;--soft:#a9aec6;--violet:#b07cff;--cyan:#63e6ff;--gold:#ffd27a;--bad:#ff8fa3;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:500 13px/1.35 Montserrat,'Segoe UI',sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;min-width:220px}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;border-radius:8px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+button:disabled{opacity:.4;cursor:default}
+svg{width:20px;height:20px;fill:currentColor;display:block}
+[hidden]{display:none!important}
+.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#top{padding:10px 10px 8px;display:flex;flex-direction:column;gap:9px;border-bottom:1px solid var(--line)}
+#now{display:flex;gap:10px;align-items:center;min-height:56px}
+#art{flex:none;width:56px;height:56px;border-radius:9px;object-fit:cover;background:var(--card)}
+#now div{min-width:0}
+#t{font-weight:700;font-size:15px}
+#a{color:var(--cyan)}
+#w{color:var(--soft);font-size:12px}
+#w.warn{color:var(--gold)}
+#seek{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--soft)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--violet) var(--p,0%),var(--line) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4px;border-radius:50%;background:#fff}
+#keys{display:grid;grid-template-columns:1fr 1.5fr 1fr 1fr;gap:6px}
+#keys button{height:42px;display:grid;place-items:center;background:var(--card)}
+#keys button:hover:not(:disabled){background:#343849}
+#keys #play{background:var(--violet);color:#1a1030}
+#keys #play:hover{background:#c39aff}
+#keys button.sure{background:var(--bad);color:#2b0710;font-weight:700;font-size:12px}
+#vol{display:grid;grid-template-columns:28px 1fr 30px;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+#vol button{height:28px;display:grid;place-items:center;color:var(--soft)}
+#vol output{text-align:right;color:var(--soft);font-size:12px}
+#chips{display:flex;flex-wrap:wrap;gap:6px}
+#chips button{padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--soft);font-weight:600;font-size:12px}
+#chips button[aria-pressed=true]{border-color:var(--violet);background:rgba(176,124,255,.2);color:var(--ink)}
+#chips #open[aria-pressed=false]:not(:disabled){border-color:var(--bad);color:var(--bad)}
+
+#tabs{display:flex;padding:6px 10px 0;gap:2px;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;padding:7px 2px;border-radius:8px 8px 0 0;color:var(--soft);font-weight:600;font-size:12.5px;border-bottom:2px solid transparent}
+#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--violet)}
+#find{margin:8px 10px 0;position:relative}
+#find input{width:100%;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);user-select:text}
+#find input::placeholder{color:var(--soft)}
+#rows{flex:1;overflow-y:auto;padding:6px 6px 10px;list-style:none}
+#rows::-webkit-scrollbar{width:9px}#rows::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px;border:2px solid var(--bg)}
+#rows li{display:flex;align-items:center;gap:8px;padding:5px 4px 5px 6px;border-radius:9px;min-height:42px}
+#rows li:hover{background:var(--card)}
+#rows li.cur{background:rgba(176,124,255,.18)}
+#rows li>div{flex:1;min-width:0}
+#rows b{font-weight:600;display:block}
+#rows small{font-size:12px;color:var(--soft);display:block}
+#rows i{flex:none;width:20px;text-align:right;font-style:normal;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+#rows i.gold{color:var(--gold);font-weight:700}
+#rows span{flex:none;display:flex}
+#rows button{width:28px;height:32px;display:grid;place-items:center;color:var(--soft)}
+#rows button:hover:not(:disabled){color:#fff;background:#3b4055}
+#rows button svg{width:17px;height:17px}
+#rows p{padding:14px 8px;color:var(--soft)}
+#rows p b{color:var(--ink)}
+
+#foot{border-top:1px solid var(--line);padding:6px 10px;font-size:12px;color:var(--soft)}
+#bar{display:flex;align-items:center;gap:7px}
+#bar em{flex:none;width:8px;height:8px;border-radius:50%;background:var(--soft)}
+#bar em.ok{background:#6be39b}#bar em.no{background:var(--bad)}
+#bar span{flex:1;min-width:0}
+#bar button{color:var(--cyan);font-weight:600;padding:3px 6px}
+#form{display:grid;grid-template-columns:70px 1fr;gap:6px;padding:8px 0 4px}
+#form p{grid-column:1/-1}
+#form input{height:32px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:0;width:100%}
+#form button{grid-column:1/-1;height:34px;background:var(--violet);color:#1a1030;font-weight:700}
+#lost{position:fixed;inset:0;background:rgba(28,30,41,.97);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:22px;z-index:5}
+#lost b{font-size:16px}
+#lost ol{padding-left:18px;color:var(--soft);display:grid;gap:6px}
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="now"><img id="art" alt=""><div><div id="t" class="cut"></div><div id="a" class="cut"></div><div id="w" class="cut"></div></div></div>
+  <div id="seek"><span id="pos">0:00</span><input id="sk" type="range" min="0" max="1000" value="0" aria-label="Перемотати"><span id="dur">0:00</span></div>
+  <div id="keys">
+    <button id="prev" title="На початок треку, ще раз — попередній"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM20 5v14L9.6 12z"/></svg></button>
+    <button id="play" title="Грати або пауза"></button>
+    <button id="skip" title="Наступний трек"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM4 5l10.4 7L4 19z"/></svg></button>
+    <button id="stop" title="Зупинити музику й очистити чергу"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+  </div>
+  <div id="vol"><button id="mute" title="Вимкнути або повернути звук"></button><input id="vl" type="range" min="0" max="100" value="50" aria-label="Гучність"><output id="vn">50</output></div>
+  <div id="chips">
+    <button id="duck" title="Приглушити музику до третини, поки говориш">Тихіше</button>
+    <button id="shuffle" title="Порядок фонового плейлиста">Вперемішку</button>
+    <button id="hide" title="Музика грає далі, а картинки на стрімі не видно">Сховати оверлей</button>
+    <button id="open">Замовлення</button>
+  </div>
+</div>
+<div id="tabs" role="tablist"><button data-tab="q" role="tab">Черга</button><button data-tab="p" role="tab">Плейлист</button><button data-tab="h" role="tab">Історія</button></div>
+<div id="find"><input id="fi" type="text" placeholder="Знайти трек або вставити посилання" autocomplete="off" spellcheck="false"></div>
+<ul id="rows"></ul>
+<div id="foot">
+  <div id="bar"><em id="dot"></em><span id="lk"></span><button id="cfg">Підключити</button></div>
+  <form id="form" hidden>
+    <p>OBS → Інструменти → Налаштування сервера WebSocket. Перепиши звідти порт і пароль. Вони лишаться тільки в цьому OBS.</p>
+    <input id="port" inputmode="numeric" placeholder="Порт" aria-label="Порт"><input id="pw" type="password" placeholder="Пароль" aria-label="Пароль" autocomplete="off">
+    <button>Підключити</button>
+  </form>
+</div>
+<div id="lost" hidden><b>Оверлей не відповідає</b><ol><li>Пульт має бути в тому самому OBS, де стоїть джерело «Програвач музики».</li><li>Вибери це джерело й натисни «Оновити».</li><li>У його властивостях зніми галочку «Вимикати джерело, коли воно не відображається».</li></ol></div>
+<script src="common.js?v=1"></script>
+<script src="dock.js?v=1"></script>
+</body>
+</html>
