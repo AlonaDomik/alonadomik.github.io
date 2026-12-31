@@ -10,7 +10,8 @@
 // Тригери цього екшена (усі в одному екшені):
 //   Core → Commands → Command Triggered → команда «Музика» (усі рядки зі списку нижче в одній команді)
 //   Twitch → Channel Reward → Reward Redemption → твоя редімка
-//   OBS Studio → Streaming Stopped          (очищає чергу після ефіру)
+//   OBS Studio → Streaming Started          (вмикає фонову музику)
+//   OBS Studio → Streaming Stopped          (зупиняє музику й очищає чергу)
 //   Core → Timed Actions → раз на 10 секунд  (лише якщо в адресі джерела є #obs=…; див. readme.txt)
 //
 // Команди:
@@ -80,6 +81,7 @@ public class CPHInline
 
             if (redemption.Length > 0) Order(st, true);
             else if (cmd.Length > 0) Command(st, cmd);
+            else if (ev == "ObsStreamingStarted") { if (Emit(New("play")) && st.p > 0) { st.s += Now() - st.p; st.p = 0; } }
             else if (ev == "ObsStreamingStopped") { Emit(New("clear", "bg", 0)); st = new State { fail = st.fail }; }
             Store(st);
         }

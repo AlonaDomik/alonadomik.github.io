@@ -6,6 +6,9 @@
      {k:'skip'} {k:'del',r} {k:'pause'} {k:'play'} {k:'vol',v} {k:'clear'}
    Чергу веде ця сторінка й пам'ятає її після оновлення джерела. */
 (function () {
+  // Фонова музика між замовленнями: посилання на плейлист YouTube (відкритий або за посиланням). Порожньо — без фону.
+  const PLAYLIST = '';
+
   const q = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1));
   let MAX = 10; const CMD = q.get('cmd') || '!sr', ROWS = 5, KEY = 'alona_music', DEMO = q.has('demo');
   const STUCK = 45000;          // стільки трек може не рухатись (завантаження, реклама), перш ніж вважати його несправним
@@ -14,7 +17,7 @@
   const clean = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
 
   let S = { cur: null, pos: 0, q: [], paused: false, vol: Math.min(100, +(q.get('vol') || 50)) };
-  let yt = null, ready = false, started = false, moved = now(), lastT = -1, retried = false, strikes = 0, dur = 0, fails = [], failN = now(), noticeT = 0;
+  let yt = null, ready = false, started = false, moved = now(), lastT = -1, retried = false, strikes = 0, dur = 0, ad = false, fails = [], failN = now(), noticeT = 0;
 
   /* ---------- пам'ять ---------- */
   function save() { if (DEMO) return; try { localStorage.setItem(KEY, JSON.stringify({ ...S, cur: S.cur && S.cur.bg ? null : S.cur, ts: now() })); } catch (e) {} }
@@ -24,19 +27,22 @@
     else if (o) S.vol = o.vol;
   } catch (e) {}
 
-  /* ---------- фонова музика (?list=ID плейлиста), коли замовлень немає ---------- */
-  const LIST = q.get('list') || ''; let bg = [], bgAt = 0, bgPos = 0;
+  /* ---------- фонова музика, коли замовлень немає ---------- */
+  const listOf = u => (String(u || '').match(/[?&]list=([\w-]+)/) || [])[1] || String(u || '').trim();
+  const LIST = listOf(q.has('list') ? q.get('list') : PLAYLIST); let cuing = false, listBad = false, bg = [], bgAt = 0, bgPos = 0;
   function split(raw, channel) {
     let t = clean(raw).replace(/[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|офіційн|кліп|прем.?єра|\bHD\b|\b4K\b|\bMV\b)[^)\]]*[)\]]/gi, '').replace(/\s*[|].*$/, '').trim() || clean(raw);
     const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/); if (/ - Topic$/.test(channel) || !m) return [t, clean(channel).replace(/ - Topic$|VEVO$/, '')];
     return [m[2], m[1]];
   }
+  function cueList() { if (LIST && !listBad && !bg.length && ready) { cuing = true; yt.cuePlaylist({ listType: 'playlist', list: LIST }); return true; } return false; }
   function bgNext() { if (!bg.length) return null; const id = bg[bgAt % bg.length]; return { bg: 1, id, t: '', a: '', d: 0 }; }
 
   /* ---------- відтворення ---------- */
   function load(from) {
     started = false; lastT = -1; moved = now(); dur = S.cur ? S.cur.d || 0 : 0;
     if (!ready || !S.cur) return;
+    cuing = false;
     yt.setVolume(S.vol);
     const o = { videoId: S.cur.id, startSeconds: Math.floor(from || 0) };
     if (S.paused) yt.cueVideoById(o); else yt.loadVideoById(o);
@@ -44,7 +50,7 @@
   function next() {
     retried = false; S.pos = 0;
     S.cur = S.q.shift() || bgNext(); if (S.cur && S.cur.bg) { S.pos = bgPos; bgPos = 0; }
-    if (S.cur) load(S.pos); else if (ready) yt.stopVideo();
+    if (S.cur) load(S.pos); else if (!cueList() && ready) yt.stopVideo();
     changed();
   }
   function finished() { if (S.cur && S.cur.bg) bgAt++; next(); }
@@ -67,30 +73,40 @@
   function onState(e) {
     if (e.data === 1) {
       if (!started) {
-        started = true; strikes = 0; dur = yt.getDuration() || dur;
+        started = true; strikes = 0; if (ad) { ad = false; notice(''); } dur = yt.getDuration() || dur;
         if (S.cur && S.cur.bg) { const d = yt.getVideoData && yt.getVideoData() || {}; [S.cur.t, S.cur.a] = split(d.title || 'Музика зграї', d.author || ''); changed(); }
       }
       if (S.paused) yt.pauseVideo();
       moved = now(); paint();
     }
     if (e.data === 0 && started) { started = false; finished(); }
-    if (e.data === 5 && LIST && !bg.length) grabList();
+    if (e.data === 5 && cuing) grabList();
   }
   function onError(e) {
     // 153 — YouTube не прийняв сам плеєр, трек не винен: чергу не чіпаємо
     if (e.data === 153) { notice('YouTube не приймає плеєр (помилка 153)', 60000); return; }
-    if (LIST && !bg.length && !S.cur) return;
+    if (cuing) { cuing = false; listBad = true; notice('Плейлист із фоном не відкрився', 15000); if (S.cur) load(S.pos); else if (S.q.length) next(); return; }
     fail(e.data === 101 || e.data === 150 ? 'embed' : 'gone');
   }
   function grabList() {
+    cuing = false;
     bg = (yt.getPlaylist && yt.getPlaylist() || []).slice();
     if (q.get('shuffle') !== '0') for (let i = bg.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bg[i], bg[j]] = [bg[j], bg[i]]; }
-    if (S.cur) load(S.pos); else if (bg.length) next();
+    if (S.cur) load(S.pos); else if (S.q.length) next(); else if (bg.length) onAir(live => { if (live && !S.cur) next(); });
+  }
+  // Поки OBS відкритий без ефіру, фон сам не починається: його вмикає старт ефіру або !грай.
+  function onAir(cb) {
+    let done = 0; const end = v => { if (!done) { done = 1; cb(v); } };
+    try { if (window.obsstudio && obsstudio.getStatus) { obsstudio.getStatus(s => end(!!s.streaming)); setTimeout(() => end(true), 1500); return; } } catch (e) {}
+    end(true);
   }
   setInterval(() => {
     if (!ready || !S.cur || S.paused) { moved = now(); return; }
     const t = yt.getCurrentTime ? yt.getCurrentTime() || 0 : 0;
-    if (t !== lastT) { if (started) { moved = now(); S.pos = t; } lastT = t; }
+    if (t !== lastT) {
+      moved = now(); lastT = t; if (started) S.pos = t;
+      else if (t > 0 && yt.getPlayerState() === -1) { ad = true; notice('Реклама YouTube, трек одразу після неї', 3000); }
+    }
     else if (now() - moved > STUCK) {
       moved = now();
       if (!retried || strikes >= 2) { retried = true; load(S.pos); if (strikes >= 2) notice('YouTube не відповідає, пробую ще раз', STUCK); }
@@ -108,8 +124,8 @@
       events: {
         onReady() {
           ready = true; yt.setVolume(S.vol);
-          if (LIST) yt.cuePlaylist({ listType: 'playlist', list: LIST });
-          else if (S.cur) load(S.pos); else if (S.q.length) next();
+          if (cueList()) return;
+          if (S.cur) load(S.pos); else if (S.q.length) next();
         },
         onStateChange: onState, onError,
         onAutoplayBlocked() { notice('Клацни мишкою, щоб увімкнути звук', 60000); addEventListener('click', () => { yt.playVideo(); notice(''); }, { once: true }); }
@@ -117,6 +133,8 @@
     });
   };
   if (!DEMO) { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s); }
+
+  addEventListener('click', () => { if (ready && S.cur && !started && !S.paused) yt.playVideo(); });   // звичайний браузер без кліку звук не вмикає
 
   /* ---------- події ---------- */
   function take(p) {
