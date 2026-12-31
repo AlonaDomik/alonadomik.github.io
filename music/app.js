@@ -7,7 +7,7 @@
    Чергу веде ця сторінка й пам'ятає її після оновлення джерела. */
 (function () {
   // Фонова музика між замовленнями: посилання на плейлист YouTube (відкритий або за посиланням). Порожньо — без фону.
-  const PLAYLIST = '';
+  const PLAYLIST = 'https://music.youtube.com/playlist?list=PLYpRWq7o2uSk';   // «Новорічні»
 
   const q = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1));
   let MAX = 10; const CMD = q.get('cmd') || '!sr', ROWS = 5, KEY = 'alona_music', DEMO = q.has('demo');
