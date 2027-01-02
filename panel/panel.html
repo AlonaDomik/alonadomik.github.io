@@ -52,7 +52,7 @@ dialog input[type=text],dialog input[type=password],dialog textarea{width:100%;p
 h2.hd{cursor:grab}h2.hd::before{content:"⠿ ";color:var(--mut)}
 section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px}
 .b.wide{grid-column:span 2}
-@media (max-width:420px){.b.wide{grid-column:auto}}
+@media (max-width:420px){.b.wide{grid-column:auto}.b.vz,.b.vq{grid-column:1/-1}}
 .wrap{display:flex;align-items:flex-start}
 #ctl{flex:1;min-width:0}
 #side{position:sticky;top:0;flex:none;height:100vh;display:flex;background:#0d0513}
@@ -125,6 +125,19 @@ section.over{outline:2px dashed var(--pink);outline-offset:6px;border-radius:8px
 .cm{padding:8px 10px;color:var(--mut);font-size:13px;line-height:1.35}.cm.err{color:var(--bad)}
 .chint{color:var(--mut);font-size:12px;line-height:1.3}
 .b input.f.ok{border-color:var(--ok)}
+.b input.vin{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#120719;font-size:17px}
+.b input.vin.bad{border-color:var(--bad)}
+.vto{font-size:14px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vto b{color:var(--tx)}.vto.warn{color:var(--ora);white-space:normal}
+.vtx{flex:1;min-height:66px;padding:9px 11px;border-radius:10px;border:1px dashed var(--line);font-size:15px;line-height:1.35;color:var(--mut)}
+.vtx.on{border-style:solid;border-color:var(--vio);background:#1a0b27;color:var(--tx)}.vtx small{display:block;margin-top:5px;font-size:13px;color:var(--ora)}
+.vq{border:1px solid var(--line);border-radius:14px;background:#160a22;gap:0;min-height:206px;max-height:260px}
+.vqh{flex:none;display:flex;justify-content:space-between;align-items:center;padding:9px 13px;border-bottom:1px solid var(--line);font-weight:600}
+.vqh b{min-width:28px;padding:1px 9px;border-radius:999px;background:#2a1642;text-align:center;color:var(--mut)}.vq.has .vqh b{background:var(--pink);color:#2a0a24}
+.vql{flex:1;min-height:0;overflow:auto;padding:6px}.vq.stale .vql{opacity:.5}.vq.over{border-color:var(--pink)}
+.vql button{display:flex;gap:10px;align-items:center;width:100%;padding:7px 9px;border:1px solid transparent;border-radius:9px;background:none;text-align:left;cursor:pointer}
+.vql button:hover{background:#ffffff0d}.vql button.next{background:#2a1448}.vql button.sel{border-color:var(--pink);background:#3b1d6a}
+.vql i{flex:none;width:22px;font-style:normal;color:var(--mut);text-align:right}.vql span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vql em{flex:none;font-style:normal;font-size:13px;color:var(--pink)}
+.vql p{margin:0;padding:10px 9px;color:var(--mut);font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -221,8 +234,11 @@ const NEWD=[
  B('Донат-ціль','Відняти від зібраного',GOAL_ACT,'{"command":"goal_sub"}',false,'*#Скільки відняти'),
  B('Донат-ціль','Змінити QR-код',GOAL_ACT,'{"command":"goal_qr"}',false,'*Посилання для QR-коду'),
  B('Донат-ціль','Скинути зібрану суму',GOAL_ACT,'{"command":"goal_reset"}',false,'',true)];
+/* Побажання з вази: k — особливий вигляд блока (vaza — кнопка з полем номера, vazaq — вікно черги) */
+const VAZA_ACT='Побажання з вази',VAZA_LIST='https://alonadomik.github.io/widgets/vaza/pobazhannia.json';
+const NEWV=[{...B('Побажання з вази','Показати побажання',VAZA_ACT,'{"command":"!побажання"}'),k:'vaza'},{...B('Побажання з вази','Черга на побажання'),k:'vazaq'}];
 const DEF={host:'127.0.0.1',port:'8080',pw:'',ch:'alonadomik',dock:'',open:true,split:.6,alertVar:'',chatAs:'me',
- site:'https://alonadomik.github.io/',admin:'https://alonadomik.github.io/admin.html',btns:[
+ site:'https://alonadomik.github.io/',admin:'https://alonadomik.github.io/admin.html',btns:[...NEWV,
  B('Лічильник смертей','+1','','{"command":"!смерть"}'),B('Лічильник смертей','−1','','{"command":"!мінус"}'),
  B('Лічильник смертей','Скинути','','{"command":"!скинути"}'),
  B('Лічильник смертей','ARC Raiders','','{"command":"!гра","rawInput":"арк"}'),
@@ -243,7 +259,9 @@ function migrate(s){
     if(i>=0)s.btns.splice(i+1,0,B('Лічильник смертей','Astro Bot','','{"command":"!гра","rawInput":"астро"}'))}
   // v6: група кнопок «Привітання (ТВ)»: куток і розмір телевізора персональних привітань
   if((s.v||0)<6&&Array.isArray(s.btns)&&!s.btns.some(b=>b.g==='Привітання (ТВ)'))s.btns=s.btns.concat(NEWG.map(x=>({...x})));
-  s.v=6;return s}
+  // v7: «Побажання з вази»: кнопка з номером і вікно черги; стають угорі, бо потрібні швидко
+  if((s.v||0)<7&&Array.isArray(s.btns)&&!s.btns.some(b=>b.k==='vaza'||b.k==='vazaq'))s.btns=NEWV.map(x=>({...x})).concat(s.btns);
+  s.v=7;return s}
 function load(){let r={};try{r=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   const s=Object.assign({},DEF,r);
   if(r.btns&&!r.v)s.btns=r.btns.concat(NEW.map(x=>({...x})));
@@ -271,6 +289,7 @@ function connect(){
     if(m.id==='acts'){actions=(m.actions||[]).map(a=>a.name).sort((a,b)=>a.localeCompare(b,'uk'));render();return}
     if(m.panelCategories&&m.id==null){catResult(m.panelCategories);return}
     if(m.event&&m.event.source&&m.id==null){onEvent(m);return}
+    if(m.id==='glv'){if(!m.status||m.status==='ok'){G.p=parseGlobals(m);G.t=Date.now();rVaza()}return}
     if(m.id==='glp'||m.id==='gln'){G[m.id==='glp'?'p':'n']=parseGlobals(m);G.t=Date.now();rMid();vars();return}
     if(typeof m.id==='string'&&m.id.indexOf('sub:')===0){if(m.status&&m.status!=='ok'){subFail.push(m.id.slice(4));rFeed()}return}
     if(pending[m.id]){const f=pending[m.id];delete pending[m.id];f(m)}
@@ -374,6 +393,7 @@ function catAttach(t,b,w,wr){
       clearTimeout(t._d);run(b,w)}}}
 
 function render(){
+  const foc=document.activeElement&&document.activeElement.classList.contains('vin')?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
   const box=$('#groups');box.innerHTML='';
   $('#hint').textContent=edit?'Режим редагування: натисни кнопку, щоб змінити її, ✕ видаляє. Тягни кнопку мишею, щоб змінити порядок або перенести в іншу групу; тягни назву групи, щоб перемістити всю групу.':(actions.length?'':'Кнопки з пунктирною рамкою ще без екшена: натисни таку кнопку й обери екшен.');
   [...new Set(S.btns.map(b=>b.g))].forEach(g=>{
@@ -391,13 +411,16 @@ function render(){
       grid.ondrop=e=>{if(drag&&drag.t==='b'){e.preventDefault();moveBtn(drag.b,null,g)}}}
     if(edit){const bar=document.createElement('div'),gb=document.createElement('button');bar.className='gh';gb.type='button';gb.className='tool';gb.textContent='Екшен для всієї групи';gb.title='Призначити один екшен усім кнопкам цієї групи';gb.onclick=()=>openGrp(g);bar.append(h,gb);sec.append(bar,grid)}else sec.append(h,grid);
     box.append(sec)});
+  if(edit)NEWV.forEach(x=>{if(S.btns.some(b=>b.k===x.k))return;const a=document.createElement('button');a.className='add';a.style.cssText='width:100%;margin-bottom:12px';a.textContent='+ '+(x.k==='vaza'?'побажання з вази: кнопка з номером':'побажання з вази: вікно черги');a.onclick=()=>{S.btns.push({...x});save();render()};box.append(a)});
   if(edit){const a=document.createElement('button');a.className='add';a.style.width='100%';a.textContent='+ нова група';a.onclick=()=>openBtn(B('',''),-1);
     a.ondragover=e=>{if(drag&&drag.t==='g')e.preventDefault()};
     a.ondrop=e=>{if(drag&&drag.t==='g'){e.preventDefault();moveGroup(drag.g,null)}};box.append(a)}
   $('#gl').innerHTML=[...new Set(S.btns.map(b=>b.g))].map(g=>'<option value="'+g.replace(/"/g,'&quot;')+'">').join('');
   $('#al').innerHTML=actions.map(a=>'<option value="'+a.replace(/"/g,'&quot;')+'">').join('');
+  rVaza();if(foc){const t=$('.vin');if(t){t.focus();t.setSelectionRange(foc[0],foc[1])}}
 }
 function mk(b,i){
+  if(b.k==='vaza'||b.k==='vazaq'){const w=b.k==='vaza'?mkVaza(b,i):mkQueue();if(edit)editable(w,b,i);return w}
   const w=document.createElement('div'),bt=document.createElement('button');
   w.className='b'+(b.a?'':' empty')+(b.a&&actions.length&&!actions.includes(b.a)?' miss':'');
   if(w.classList.contains('miss'))w.title='Такого екшена немає у Streamer.bot: перевір назву';
@@ -409,14 +432,74 @@ function mk(b,i){
       if(actions.length&&!catOn()){const h=document.createElement('div');h.className='chint';h.textContent='Підказок категорій немає: створи екшен «'+CAT_ACT+'»';w.append(h)}}
     else w.append(t)});
   if(F.length)w.classList.add('wide');
-  if(edit){const x=document.createElement('button');x.className='x';x.textContent='✕';x.title='Видалити';x.onclick=()=>{S.btns.splice(i,1);save();render()};w.append(x);
-    w.draggable=true;
-    w.ondragstart=e=>{drag={t:'b',b};e.dataTransfer.setData('text/plain','b');w.classList.add('drag')};
-    w.ondragend=()=>{drag=null;render()};
-    w.ondragover=e=>{if(drag&&drag.t==='b'&&drag.b!==b){e.preventDefault();w.classList.add('over')}};
-    w.ondragleave=e=>{if(!w.contains(e.relatedTarget))w.classList.remove('over')};
-    w.ondrop=e=>{if(drag&&drag.t==='b'){e.preventDefault();e.stopPropagation();moveBtn(drag.b,b)}}}
+  if(edit)editable(w,b,i);
   return w}
+
+/* ===== Побажання з вази: номер → на екран, поруч черга тих, хто купив нагороду ===== */
+let vz={tx:'',to:'',busy:false,list:null,html:''};
+fetch(VAZA_LIST,{cache:'no-cache'}).then(r=>r.json()).then(l=>{if(Array.isArray(l)){vz.list=l;rVaza()}}).catch(()=>{});
+const vArr=n=>{const v=gv(n);if(Array.isArray(v))return v;try{const a=JSON.parse(str(v)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
+const vQueue=()=>vArr('vaza_queue').filter(x=>x&&(x.nick||x.login)).map(x=>({nick:String(x.nick||x.login),login:String(x.login||'')}));
+/* «37» або «37 Нік» (можна з № чи #); num=0 — поле ще порожнє або номер не від 1 до 100 */
+function vRead(){const m=vz.tx.trim().match(/^[№#]?\s*(\d{1,3})(?:\s+@?(.+))?$/),n=m?+m[1]:0;return{num:n>=1&&n<=100?n:0,nick:m&&m[2]?m[2].trim():''}}
+function mkVaza(b,i){
+  const w=document.createElement('div'),bt=document.createElement('button'),t=document.createElement('input'),to=document.createElement('div'),tx=document.createElement('div');
+  w.className='b wide vz'+(b.a?'':' empty')+(b.a&&actions.length&&!actions.includes(b.a)?' miss':'');
+  if(w.classList.contains('miss'))w.title='Такого екшена немає у Streamer.bot: перевір назву';
+  bt.textContent=b.l||'Показати побажання';bt.onclick=()=>edit?openBtn(b,i):runVaza(b,w);
+  t.type='text';t.className='vin';t.autocomplete='off';t.maxLength=40;t.placeholder='Номер побажання, 1–100';t.setAttribute('aria-label','Номер побажання від 1 до 100');t.value=vz.tx;
+  t.oninput=()=>{vz.tx=t.value;rVaza()};t.onkeydown=e=>{if(e.key==='Enter'&&!edit){e.preventDefault();runVaza(b,w)}};
+  to.className='vto';tx.className='vtx';w.append(bt,t,to,tx);return w}
+function mkQueue(){
+  const w=document.createElement('div');w.className='b wide vq';vz.html='';
+  w.innerHTML='<div class="vqh"><span>Черга на побажання</span><b>0</b></div><div class="vql"></div>';
+  w.lastChild.onclick=e=>{const r=e.target.closest('button');if(!r||edit)return;vz.to=vz.to===r.dataset.n?'':r.dataset.n;rVaza();const t=$('.vin');if(t)t.focus()};
+  return w}
+function rVaza(){
+  const Q=vQueue(),live=state==='on',known=live&&G.t;
+  if(vz.to&&known&&!Q.some(x=>x.nick===vz.to))vz.to='';
+  const R=vRead();
+  document.querySelectorAll('.vq').forEach(w=>{
+    w.classList.toggle('has',Q.length>0);w.classList.toggle('stale',!live);w.querySelector('.vqh b').textContent=Q.length;
+    const s=vz.to?Q.findIndex(x=>x.nick===vz.to):-1;
+    const h=Q.map((x,i)=>'<button type="button" class="'+(i===s?'sel':i===0&&s<0?'next':'')+'" data-n="'+esc(x.nick)+'" aria-pressed="'+(i===s)+'" title="Натисни, щоб наступне побажання дісталося саме цьому глядачеві"><i>'+(i+1)+'</i><span>'+esc(x.nick)+'</span>'+(i===s?'<em>обрано</em>':i===0&&s<0?'<em>наступне</em>':'')+'</button>').join('')
+      ||'<p>'+(known?'Ніхто не чекає. Щойно хтось купить «Побажання з вази», нік з’явиться тут.':live?'Завантажую чергу…':'Немає зв’язку зі Streamer.bot')+'</p>';
+    if(h!==vz.html){vz.html=h;w.querySelector('.vql').innerHTML=h}});
+  document.querySelectorAll('.vz').forEach(w=>{
+    const t=w.querySelector('.vin'),to=w.querySelector('.vto'),tx=w.querySelector('.vtx'),off=live&&obsNow()===false,who=R.nick||vz.to||(Q[0]?Q[0].nick:'');
+    t.classList.toggle('bad',!!vz.tx.trim()&&!R.num);
+    to.classList.toggle('warn',off);
+    to.innerHTML=off?'OBS не на зв’язку: побажання піде лише в чат':who?'Для: <b>'+esc(who)+'</b>'+(!R.nick&&!vz.to&&Q.length>1?' · далі ще '+(Q.length-1):''):'Черги немає: побажання буде для всієї зграї';
+    const wish=R.num&&vz.list?vz.list[R.num-1]:'';
+    tx.classList.toggle('on',!!wish);
+    tx.innerHTML=wish?(R.num>80?'🌶 ':'')+esc(wish)+(vArr('vaza_used').some(x=>+x===R.num)?'<small>№ '+R.num+' вже показували</small>':''):vz.tx.trim()&&!R.num?'Номер має бути від 1 до 100':R.num?'Текст сюди не завантажився, але на екрані він буде':'Тут буде текст побажання, щоб звірити перед показом'})}
+function runVaza(b,w){
+  if(!b.a){openBtn(b,S.btns.indexOf(b));return}
+  if(state!=='on'){toast('Немає зв’язку зі Streamer.bot',1);return}
+  const R=vRead();if(!R.num){toast('Впиши номер побажання від 1 до 100',1);w.querySelector('.vin').focus();return}
+  if(vz.busy)return;
+  const nick=R.nick||vz.to,args={user:'AlonaDomik',userName:'alonadomik',isBroadcaster:true,isModerator:true};
+  try{Object.assign(args,JSON.parse(b.p||'{}'))}catch(e){toast('Помилка в аргументах кнопки',1);return}
+  args.rawInput=R.num+(nick?' '+nick:'');
+  /* поки Streamer.bot не відповів, друге натискання не рахуємо: воно забрало б із черги ще одного глядача */
+  const id='r'+(++rid),free=()=>{clearTimeout(vz.bt);vz.busy=false},sent=vz.tx;vz.busy=true;clearTimeout(vz.bt);vz.bt=setTimeout(free,4000);
+  pending[id]=m=>{const ok=m.status==='ok',W=$('.vz')||w;
+    if(ok){if(vz.tx===sent){vz.tx='';const t=$('.vin');if(t)t.value=''}vz.to='';toast('Побажання № '+R.num+' розгортається');[500,1500,3000].forEach(t=>setTimeout(pollVaza,t));rVaza();setTimeout(free,800)}else free();
+    W.classList.add(ok?'ok':'bad');setTimeout(()=>W.classList.remove('ok','bad'),700);if(!ok)toast(m.error||'Streamer.bot повернув помилку',1)};
+  send({request:'DoAction',action:{name:b.a},args,id})}
+/* черга лежить у глобальній змінній vaza_queue; читаємо її частіше за решту стану, поки блок є на пульті */
+function pollVaza(){if(state==='on'&&!document.hidden&&S.btns.some(b=>b.k))send({request:'GetGlobals',persisted:true,id:'glv'})}
+setInterval(pollVaza,4000);
+
+function editable(w,b,i){
+  const x=document.createElement('button');x.className='x';x.textContent='✕';x.title='Видалити';x.onclick=()=>{S.btns.splice(i,1);save();render()};w.append(x);
+  w.draggable=true;
+  w.ondragstart=e=>{drag={t:'b',b};e.dataTransfer.setData('text/plain','b');w.classList.add('drag')};
+  w.ondragend=()=>{drag=null;render()};
+  w.ondragover=e=>{if(drag&&drag.t==='b'&&drag.b!==b){e.preventDefault();w.classList.add('over')}};
+  w.ondragleave=e=>{if(!w.contains(e.relatedTarget))w.classList.remove('over')};
+  w.ondrop=e=>{if(drag&&drag.t==='b'){e.preventDefault();e.stopPropagation();moveBtn(drag.b,b)}}
+}
 
 function moveBtn(b,tb,g){drag=null;if(b===tb)return;
   const after=tb&&b.g===tb.g&&S.btns.indexOf(b)<S.btns.indexOf(tb);
@@ -439,6 +522,7 @@ $('#bC').onclick=()=>$('#dBtn').close();
 $('#fBtn').onsubmit=e=>{if(e.submitter&&e.submitter.value!=='ok')return;
   const p=$('#bP').value.trim();if(p){try{JSON.parse(p)}catch(x){e.preventDefault();toast('Аргументи мають бути у форматі JSON',1);return}}
   const b=B($('#bG').value.trim()||'Кнопки',$('#bL').value.trim(),$('#bA').value.trim(),p,$('#bN').checked,$('#bF').value,$('#bQ').checked);
+  if(cur>=0&&S.btns[cur].k)b.k=S.btns[cur].k;
   cur<0?S.btns.push(b):S.btns[cur]=b;save();render()};
 $('#edit').onclick=()=>{edit=!edit;$('#edit').classList.toggle('act',edit);$('#edit').textContent=edit?'Готово':'Редагувати';render()};
 $('#cfg').onclick=$('#pill').onclick=()=>{$('#cH').value=S.host;$('#cP').value=S.port;$('#cW').value=S.pw;$('#cCh').value=S.ch;$('#cD').value=S.dock;$('#cS').value=S.site;$('#cA').value=S.admin;$('#cV').value=S.alertVar||'';vars();$('#dCfg').showModal()};
@@ -503,11 +587,13 @@ const gnum=n=>{const x=parseFloat(str(gv(n)).replace(/\s/g,'').replace(',','.'))
 function fetchG(){if(state!=='on')return;send({request:'GetGlobals',persisted:true,id:'glp'});send({request:'GetGlobals',persisted:false,id:'gln'})}
 function vars(){const n=[...new Set([...Object.keys(G.p),...Object.keys(G.n)])].sort((a,b)=>a.localeCompare(b,'uk'));$('#gv').innerHTML=n.map(x=>'<option value="'+esc(x)+'">').join('')}
 const NOALERT=['','0','false','no','off','none','null','ні','нема','немає','неактивна','inactive','clear'];
+function obsNow(){const po=str(gv('panel_obs')).split(';');
+  if(po[0]==='1'||po[0]==='0'){const age=po[1]?Date.now()/1000-parseFloat(po[1]):0;if(!(age>90))return po[0]==='1'}
+  return obs}
 function rChips(){
   const sb={on:['ok','Streamer.bot'],wait:['','Streamer.bot: підключення…'],off:['bad','Streamer.bot: немає зв’язку'],auth:['warn','Streamer.bot: потрібен пароль']}[state],c=[[sb[0],sb[1],'']];
   /* OBS: точний стан із екшена «Пульт: стан OBS» (змінна panel_obs = "1;секунди"), інакше з подій Streamer.bot; поки невідомо — чіпа немає */
-  let ob=obs;const po=str(gv('panel_obs')).split(';');
-  if(po[0]==='1'||po[0]==='0'){const age=po[1]?Date.now()/1000-parseFloat(po[1]):0;if(!(age>90))ob=po[0]==='1'}
+  const ob=obsNow();
   if(ob!=null)c.push([ob?'ok':'bad',ob?'OBS':'OBS: немає зв’язку',ob?'':'Streamer.bot не бачить OBS: оверлеї на стрімі (донат-ціль, лічильник, сповіщення) не оновлюватимуться.']);
   if(S.alertVar){const raw=gv(S.alertVar);
     if(raw==null)c.push(['',G.t?'Тривога: ?':'Тривога: …',G.t?'Змінну «'+S.alertVar+'» не знайдено у Streamer.bot':'']);
@@ -535,7 +621,7 @@ function rFeed(){
   if(!live&&!h)h='<div class="pmut">Немає зв’язку зі Streamer.bot: нові події не надходять.</div>';
   if(subFail.length)h+='<div class="pmut">Не вдалося підписатись на: '+esc(subFail.join(', '))+'</div>';
   $('#feed').innerHTML=h}
-function rMid(){rChips();rCards();rFeed()}
+function rMid(){rChips();rCards();rFeed();rVaza()}
 const SUBS={Twitch:['Follow','Sub','ReSub','GiftSub','GiftBomb','Cheer','Raid','HypeTrainStart','HypeTrainEnd','RewardRedemption'],Obs:['Connected','Disconnected'],General:['Custom']};
 /* кожна подія окремим запитом: якщо Streamer.bot не знає якоїсь назви, решта все одно працюють */
 function subscribeAll(){Object.keys(SUBS).forEach(s=>SUBS[s].forEach(t=>send({request:'Subscribe',id:'sub:'+s+'.'+t,events:{[s]:[t]}})))}
@@ -551,6 +637,7 @@ function whoFrom(d){
   return''}
 function onEvent(m){
   const k=m.event.source+'.'+m.event.type,d=(m.data&&typeof m.data==='object')?m.data:{},n=whoFrom(d),an=d.anonymous?'Анонім':n,j=(...a)=>a.filter(Boolean).join(' · ');let r=null;
+  if(k==='Twitch.RewardRedemption')[900,2500].forEach(t=>setTimeout(pollVaza,t));
   if(k==='Obs.Connected'){obs=true;rChips();r=['🟢','OBS підключено']}
   else if(k==='Obs.Disconnected'){obs=false;rChips();r=['🔴','OBS відключено']}
   else if(k==='Twitch.Follow')r=['💜',j('Новий фоловер',n)];
